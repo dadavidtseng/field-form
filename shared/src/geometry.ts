@@ -375,16 +375,16 @@ export function bounds(layout: Layout): Bounds | null {
  * ---------------------------------------------------------------------------------------------------
  * Converts degrees to radians.
  */
-export function toRadians(deg: number): number {
-  return (deg * Math.PI) / 180;
+export function toRadians(degrees: number): number {
+  return (degrees * Math.PI) / 180;
 }
 
 /**
  * ---------------------------------------------------------------------------------------------------
  * Converts radians to degrees.
  */
-export function toDegrees(rad: number): number {
-  return (rad * 180) / Math.PI;
+export function toDegrees(radians: number): number {
+  return (radians * 180) / Math.PI;
 }
 
 /**

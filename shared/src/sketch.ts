@@ -76,7 +76,7 @@ function snap(value: number, step: number): number {
  * ---------------------------------------------------------------------------------------------------
  * Normalises an angle to (-180, 180].
  */
-function normalizeDeg(deg: number): number {
-  const d = ((deg % 360) + 360) % 360;
-  return d > 180 ? d - 360 : d;
+function normalizeDeg(degrees: number): number {
+  const normalized = ((degrees % 360) + 360) % 360;
+  return normalized > 180 ? normalized - 360 : normalized;
 }
