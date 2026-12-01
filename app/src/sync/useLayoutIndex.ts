@@ -18,9 +18,45 @@ interface IndexSnapshot {
 }
 
 /**
- * Spaces saved on this device that the server's list does not show. Before the server has
- * answered, that is every saved space, so an offline restart still lists the day's work;
- * afterwards only those with edits the server has not seen (e.g. created with no signal).
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the live list of every layout, most recently edited first, pushed by the server.
+ */
+export function useLayoutIndex(role: Role): IndexSnapshot & { rows: LayoutRow[] } {
+  const { store, socket } = useMemo(() => {
+    const store = createStore<IndexSnapshot>(() => ({ layouts: [], received: false, status: 'connecting' }));
+    const socket: ReconnectingSocket = new ReconnectingSocket(syncUrl(), {
+      onOpen: () => socket.send({ type: 'watchIndex', clientId: CLIENT_ID, role }),
+      onMessage: (msg) => {
+        if (msg.type === 'index') store.setState({ layouts: msg.layouts, received: true });
+      },
+      onStatus: (status) => store.setState({ status }),
+    });
+    return { store, socket };
+  }, [role]);
+
+  useEffect(() => {
+    socket.start();
+    return () => socket.stop();
+  }, [socket]);
+
+  const snapshot = useStore(store);
+  const rows = useMemo<LayoutRow[]>(() => {
+    // Once the server has answered, only the field can have spaces it hasn't seen (it creates them).
+    if (snapshot.received && role !== 'field') return snapshot.layouts;
+    const local = localSpaces(new Set(snapshot.layouts.map((layout) => layout.id)), !snapshot.received);
+    return [...local, ...snapshot.layouts].sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [role, snapshot.layouts, snapshot.received]);
+
+  return { ...snapshot, rows };
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns spaces saved on this device that the server's list does not show.
+ *
+ * @remarks
+ * Before the server has answered, that is every saved space, so an offline restart still lists the
+ * day's work; afterwards only those with edits the server has not seen (e.g. created with no signal).
  */
 function localSpaces(known: Set<string>, includeSynced: boolean): LayoutRow[] {
   let saved: ReturnType<typeof sqliteStorage.list>;
@@ -49,34 +85,4 @@ function localSpaces(known: Set<string>, includeSynced: boolean): LayoutRow[] {
     });
   }
   return rows;
-}
-
-/** Live list of every layout, most recently edited first, pushed by the server. */
-export function useLayoutIndex(role: Role): IndexSnapshot & { rows: LayoutRow[] } {
-  const { store, socket } = useMemo(() => {
-    const store = createStore<IndexSnapshot>(() => ({ layouts: [], received: false, status: 'connecting' }));
-    const socket: ReconnectingSocket = new ReconnectingSocket(syncUrl(), {
-      onOpen: () => socket.send({ type: 'watchIndex', clientId: CLIENT_ID, role }),
-      onMessage: (msg) => {
-        if (msg.type === 'index') store.setState({ layouts: msg.layouts, received: true });
-      },
-      onStatus: (status) => store.setState({ status }),
-    });
-    return { store, socket };
-  }, [role]);
-
-  useEffect(() => {
-    socket.start();
-    return () => socket.stop();
-  }, [socket]);
-
-  const snapshot = useStore(store);
-  const rows = useMemo<LayoutRow[]>(() => {
-    // Once the server has answered, only the field can have spaces it hasn't seen (it creates them).
-    if (snapshot.received && role !== 'field') return snapshot.layouts;
-    const local = localSpaces(new Set(snapshot.layouts.map((l) => l.id)), !snapshot.received);
-    return [...local, ...snapshot.layouts].sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [role, snapshot.layouts, snapshot.received]);
-
-  return { ...snapshot, rows };
 }

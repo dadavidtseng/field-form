@@ -4,7 +4,7 @@ type Listener = () => void;
 
 const listeners = new Set<Listener>();
 let wasConnected: boolean | null = null;
-let unsubscribe: (() => void) | null = null;
+let stopNetInfo: (() => void) | null = null;
 
 /**
  * Calls `listener` whenever the device goes from offline to connected, so sockets can retry
@@ -14,18 +14,18 @@ let unsubscribe: (() => void) | null = null;
  */
 export function onNetworkBack(listener: Listener): () => void {
   listeners.add(listener);
-  if (!unsubscribe) {
-    unsubscribe = NetInfo.addEventListener((state) => {
+  if (!stopNetInfo) {
+    stopNetInfo = NetInfo.addEventListener((state) => {
       const connected = state.isConnected === true;
-      if (connected && wasConnected === false) for (const l of listeners) l();
+      if (connected && wasConnected === false) for (const notify of listeners) notify();
       wasConnected = connected;
     });
   }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && unsubscribe) {
-      unsubscribe();
-      unsubscribe = null;
+    if (listeners.size === 0 && stopNetInfo) {
+      stopNetInfo();
+      stopNetInfo = null;
       wasConnected = null;
     }
   };

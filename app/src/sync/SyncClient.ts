@@ -65,17 +65,17 @@ export class SyncClient {
     // Show what was saved on this device straight away, before (or without) a connection.
     const saved = this.tryStorage(() => storage.load(layoutId));
     if (saved) {
-      const t = restoreState<LayoutDoc, Op>(saved.confirmed, saved.lastSeq, saved.pending, applyOp);
-      this.state = t.state;
-      this.report(t.dropped);
+      const restored = restoreState<LayoutDoc, Op>(saved.confirmed, saved.lastSeq, saved.pending, applyOp);
+      this.state = restored.state;
+      this.report(restored.dropped);
       this.publish();
     }
     this.socket = new ReconnectingSocket(url, {
       onOpen: () => this.socket.send({ type: 'hello', layoutId, clientId, role, lastSeq: this.state.lastSeq }),
-      onMessage: (msg) => this.handle(msg),
-      onStatus: (s) => {
-        if (s !== 'open') this.ready = false;
-        this.store.setState({ status: s === 'open' ? 'syncing' : s });
+      onMessage: (msg) => this.handleMessage(msg),
+      onStatus: (status) => {
+        if (status !== 'open') this.ready = false;
+        this.store.setState({ status: status === 'open' ? 'syncing' : status });
       },
     });
   }
@@ -96,9 +96,9 @@ export class SyncClient {
     try {
       inverse = applyWithInverse(this.state.view, op).inverse;
       this.state = submitLocal(this.state, pending, applyOp);
-    } catch (e) {
-      if (e instanceof OpError) return e.message;
-      throw e;
+    } catch (error) {
+      if (error instanceof OpError) return error.message;
+      throw error;
     }
     const emptyInverse = inverse.t === 'batch' && inverse.ops.length === 0;
     if (options.undoable !== false && !emptyInverse) this.undoStack.push(inverse);
@@ -120,18 +120,19 @@ export class SyncClient {
     return error;
   };
 
-  private handle(msg: ServerMsg): void {
+  /** Feeds one server message into the state machine, then publishes and saves the result. */
+  private handleMessage(msg: ServerMsg): void {
     switch (msg.type) {
       case 'commit': {
         if (msg.layoutId !== this.layoutId) return;
         try {
-          const t = receiveCommit(this.state, msg, applyOp);
-          this.state = t.state;
-          this.report(t.dropped);
+          const transition = receiveCommit(this.state, msg, applyOp);
+          this.state = transition.state;
+          this.report(transition.dropped);
           this.persist(); // new confirmed state, lastSeq and pending saved together
-        } catch (e) {
-          if (e instanceof SyncGapError) return this.socket.reconnect(); // replay from lastSeq
-          throw e;
+        } catch (error) {
+          if (error instanceof SyncGapError) return this.socket.reconnect(); // replay from lastSeq
+          throw error;
         }
         break;
       }
@@ -139,12 +140,12 @@ export class SyncClient {
         this.ready = true;
         this.store.setState({ status: 'online' });
         // Resubmit everything still pending, in order. Known opIds are deduplicated by the server.
-        for (const p of this.state.pending) this.socket.send({ type: 'submit', ...p });
+        for (const pending of this.state.pending) this.socket.send({ type: 'submit', ...pending });
         break;
       case 'reject': {
-        const t = receiveReject(this.state, msg, applyOp);
-        this.state = t.state;
-        this.report(t.dropped);
+        const transition = receiveReject(this.state, msg, applyOp);
+        this.state = transition.state;
+        this.report(transition.dropped);
         this.persist();
         break;
       }
@@ -168,11 +169,11 @@ export class SyncClient {
    * Storage failing (e.g. a full disk) must not stop Dana working: edits still sync while
    * online, so warn instead of crashing.
    */
-  private tryStorage<T>(fn: () => T): T | null {
+  private tryStorage<T>(action: () => T): T | null {
     try {
-      return fn();
-    } catch (e) {
-      console.warn('[sync] could not use on-device storage', e);
+      return action();
+    } catch (error) {
+      console.warn('[sync] could not use on-device storage', error);
       this.store.setState({ notice: 'Could not save on this device. Edits still sync while online.' });
       return null;
     }
