@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * [id].tsx
+ *
+ * @module app/app/office/[id]
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   featureNames,
   hitTest,
@@ -26,7 +34,10 @@ import { breakpoints, color } from '../../ui/theme';
 
 const TAP_RADIUS_PX = 24;
 
-/** Marcus's read-only view of one layout, live from the field. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Marcus's read-only view of one layout, live from the field.
+ */
 export default function OfficeLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const sync = useLayoutSync(id, 'office');

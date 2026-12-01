@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * [id].tsx
+ *
+ * @module app/app/field/[id]
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   SimulatedCaliper,
   SimulatedTape,
@@ -47,7 +55,10 @@ import { StatusBadge } from '../../ui/StatusBadge';
 import { HEADER_CONTROL, HEADER_RADIUS, breakpoints, color } from '../../ui/theme';
 
 const TAP_RADIUS_PX = 32;
-/** `armedKey` value meaning "deliberately nothing selected". */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * `armedKey` value meaning "deliberately nothing selected".
+ */
 const NOTHING = 'nothing';
 
 const KIND_LABEL: Record<LayoutKind, string> = {
@@ -60,7 +71,10 @@ const KIND_LABEL: Record<LayoutKind, string> = {
 
 const timeLabel = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-/** Dana's screen: sketch the outline by tapping corners, then measure what was drawn. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Dana's screen: sketch the outline by tapping corners, then measure what was drawn.
+ */
 export default function FieldLayout() {
   useKeepAwake();
   const window = useWindowDimensions();
@@ -109,7 +123,10 @@ export default function FieldLayout() {
 
   const run = (op: Op) => setError(sync.submit(op));
 
-  // ---- sketch ----
+  /**
+   * ---------------------------------------------------------------------------------------------------
+   * sketch
+   */
 
   const finishSketch = (close: boolean) => {
     const walls = wallsFromCorners(draft, randomUUID);
@@ -131,7 +148,10 @@ export default function FieldLayout() {
     void Haptics.selectionAsync();
   };
 
-  // ---- measure ----
+  /**
+   * ---------------------------------------------------------------------------------------------------
+   * measure
+   */
 
   const record = (value: Um, source: Reading['source'] | 'manual', device?: string) => {
     if (!armed) return;
@@ -188,7 +208,10 @@ export default function FieldLayout() {
     setLastWallTap(p);
   };
 
-  // ---- features ----
+  /**
+   * ---------------------------------------------------------------------------------------------------
+   * features
+   */
 
   /** Add a feature and arm its first measurement, so the next tape press measures it. */
   const addFeature = (feature: Feature | null, firstField: string) => {

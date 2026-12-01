@@ -5,7 +5,7 @@
  * The measuring flow: which slots exist, in what order Dana fills them, and how far a closed outline
  * is out once the closing wall is measured.
  *
- * @module shared/src
+ * @module shared/measure
  * ---------------------------------------------------------------------------------------------------
  */
 
@@ -14,6 +14,9 @@ import { area, closure, featureFits, perimeter, segments } from './geometry';
 import { DETAIL_FIELDS, type Dimension, type DimensionTarget, type Feature, type Layout } from './model';
 import { SQ_UM_PER_SQ_FT, inches, type Um } from './units';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export interface Slot {
   target: DimensionTarget;
   /** Stable key for React lists and "which slot is armed". */
@@ -30,6 +33,9 @@ export interface Slot {
   detail: boolean;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export function targetKey(t: DimensionTarget): string {
   switch (t.kind) {
     case 'wall':
@@ -41,7 +47,10 @@ export function targetKey(t: DimensionTarget): string {
   }
 }
 
-/** Every measurable slot, in walking order: drawn walls, then the closing wall. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Every measurable slot, in walking order: drawn walls, then the closing wall.
+ */
 export function measureSlots(layout: Layout): Slot[] {
   const segs = segments(layout.outline);
   const total = segs.length;
@@ -86,7 +95,10 @@ export function measureSlots(layout: Layout): Slot[] {
   return [...wallSlots, ...featureSlots];
 }
 
-/** The two measurements that fix a feature's position and size; the rest are optional extras. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The two measurements that fix a feature's position and size; the rest are optional extras.
+ */
 // Width first: it is the thing Dana is looking at. Then where it sits.
 const BASIC_FIELDS: Record<Feature['kind'], string[]> = {
   door: ['width', 'offset'],
@@ -96,7 +108,10 @@ const BASIC_FIELDS: Record<Feature['kind'], string[]> = {
   post: ['dx', 'dy'],
 };
 
-/** Extras for quoting and cut lists; measured only when they matter for the job. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Extras for quoting and cut lists; measured only when they matter for the job.
+ */
 const OPTIONAL_FIELDS: Record<Feature['kind'], string[]> = {
   door: ['height'],
   window: ['sill', 'height'],
@@ -105,7 +120,10 @@ const OPTIONAL_FIELDS: Record<Feature['kind'], string[]> = {
   post: ['size'],
 };
 
-/** Typical values offered as the next reading until measured. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Typical values offered as the next reading until measured.
+ */
 const OPTIONAL_ESTIMATE: Record<string, Um> = {
   height: inches(80),
   sill: inches(36),
@@ -127,15 +145,22 @@ const FIELD_LABEL: Record<string, string> = {
   size: 'size',
 };
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function sketchFor(f: Feature, field: string): Um {
   if (f.kind === 'post') return field === 'dx' ? f.sketch.dx : f.sketch.dy;
   return field === 'offset' ? f.sketch.offset : f.sketch.width;
 }
 
-/** True for a slot that measures a feature, as opposed to a wall. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * True for a slot that measures a feature, as opposed to a wall.
+ */
 export const isFeatureSlot = (s: Slot): boolean => s.target.kind === 'feature';
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * The next empty required slot after `afterKey` (wrapping round), or null when everything
  * required is measured. Optional extras are never auto-armed; Dana picks them when they matter.
  */
@@ -148,7 +173,10 @@ export function nextUnmeasured(slots: Slot[], afterKey?: string | null): Slot | 
   return null;
 }
 
-/** Progress counts only what a quote needs; optional extras never hold it up. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Progress counts only what a quote needs; optional extras never hold it up.
+ */
 export function requiredProgress(slots: Slot[]): { measured: number; total: number } {
   const required = slots.filter((s) => !s.optional);
   return { measured: required.filter((s) => s.value !== null).length, total: required.length };
@@ -156,7 +184,10 @@ export function requiredProgress(slots: Slot[]): { measured: number; total: numb
 
 export type ClosureLevel = 'ok' | 'warn' | 'bad';
 
-/** Within 1/4" is normal tape slop; up to 1" is worth a second look; beyond that, re-measure. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Within 1/4" is normal tape slop; up to 1" is worth a second look; beyond that, re-measure.
+ */
 export function closureLevel(errorUm: Um): ClosureLevel {
   const e = Math.abs(errorUm);
   if (e <= inches(0.25)) return 'ok';
@@ -164,13 +195,19 @@ export function closureLevel(errorUm: Um): ClosureLevel {
   return 'bad';
 }
 
-/** Closure error of a closed, closing-measured outline, or null if it cannot be judged yet. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Closure error of a closed, closing-measured outline, or null if it cannot be judged yet.
+ */
 export function closureCheck(layout: Layout): { errorUm: Um; level: ClosureLevel } | null {
   const c = closure(layout.outline);
   if (!c || c.error === null) return null;
   return { errorUm: c.error, level: closureLevel(c.error) };
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export interface LayoutSummaryNumbers {
   /** Linear length: fences and trim. Uses measured lengths where taken, sketch estimates otherwise. */
   perimeterUm: Um;
@@ -192,7 +229,10 @@ export interface LayoutSummaryNumbers {
   readyToQuote: boolean;
 }
 
-/** What an estimator needs first: size, how trustworthy it is, and what is still missing. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * What an estimator needs first: size, how trustworthy it is, and what is still missing.
+ */
 export function layoutSummary(layout: Layout): LayoutSummaryNumbers {
   const slots = measureSlots(layout);
   const sqUm = area(layout.outline);

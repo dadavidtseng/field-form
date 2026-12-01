@@ -73,9 +73,8 @@ function snap(value: number, step: number): number {
 }
 
 /**
- * Converts tapped corners (in order, first corner first) into unmeasured walls whose
- * sketch lengths and turns are snapped. Closing is a separate step: tapping the first
- * corner again becomes `outline.close`, not an extra wall.
+ * ---------------------------------------------------------------------------------------------------
+ * Normalises an angle to (-180, 180].
  */
 function normalizeDeg(deg: number): number {
   const d = ((deg % 360) + 360) % 360;

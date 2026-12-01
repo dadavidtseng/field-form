@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * targets.ts
+ *
+ * @module app/comments/targets
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   outwardNormal,
   postPosition,
@@ -10,7 +18,10 @@ import {
   type Point,
 } from '@field-form/shared';
 
-/** The comment target for whatever is armed or selected (a measurement belongs to its wall or feature). */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The comment target for whatever is armed or selected (a measurement belongs to its wall or feature).
+ */
 export function commentTargetFor(layout: Layout, armed: DimensionTarget | null): CommentTarget {
   if (!armed) return null;
   if (armed.kind === 'wall') return { kind: 'wall', wallId: armed.wallId };
@@ -19,6 +30,9 @@ export function commentTargetFor(layout: Layout, armed: DimensionTarget | null):
   return { kind: 'feature', featureId: armed.featureId };
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 const sameTarget = (a: CommentTarget, b: CommentTarget) =>
   a === null || b === null
     ? a === b
@@ -26,13 +40,19 @@ const sameTarget = (a: CommentTarget, b: CommentTarget) =>
       ? a.wallId === b.wallId
       : a.kind === 'feature' && b.kind === 'feature' && a.featureId === b.featureId;
 
-/** Comments pinned to one target, newest first. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Comments pinned to one target, newest first.
+ */
 export function commentsOn(layout: Layout, target: CommentTarget): Comment[] {
   return Object.values(layout.comments ?? {})
     .filter((c) => sameTarget(c.target, target))
     .sort((a, b) => b.at - a.at);
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export interface Pin {
   key: string;
   /** World µm. */
@@ -42,7 +62,10 @@ export interface Pin {
   inward: Point;
 }
 
-/** One badge per wall or feature with open comments, at its middle. Space-wide comments have no pin. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One badge per wall or feature with open comments, at its middle. Space-wide comments have no pin.
+ */
 export function pinsFor(layout: Layout): Pin[] {
   const counts = new Map<string, { target: NonNullable<CommentTarget>; count: number }>();
   for (const c of Object.values(layout.comments ?? {})) {

@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * features.test.ts
+ *
+ * @module shared/features.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import { placePost, placeWallFeature, featureNames } from './features';
 import { featureFits, measureGuide, postPosition, wallFeatureSpan } from './geometry';
@@ -11,6 +19,9 @@ const room = () => room12x10() as Layout;
 const add = (doc: Layout, f: Feature | null) => applyOp(doc, { t: 'feature.add', feature: f! }) as Layout;
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(2);
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('placing features', () => {
   it('a door is centred on the tap and drawn at its default width', () => {
     const door = placeWallFeature(room(), 'w1', 'door', 'd1', { x: feet(6), y: inches(1) })!;
@@ -49,6 +60,9 @@ describe('placing features', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('measuring from the nearer corner', () => {
   it('a door near the end of a wall is measured from that end', () => {
     const door = placeWallFeature(room(), 'w1', 'door', 'd1', { x: feet(10), y: 0 })!;
@@ -83,6 +97,9 @@ describe('measuring from the nearer corner', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('measuring features', () => {
   it('feature slots follow the walls: offset then width, along then out', () => {
     let doc = add(room(), placeWallFeature(room(), 'w1', 'door', 'd1'));

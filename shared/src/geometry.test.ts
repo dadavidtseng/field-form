@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * geometry.test.ts
+ *
+ * @module shared/geometry.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   area,
@@ -18,6 +26,9 @@ import { SQ_UM_PER_SQ_FT, feet, inches } from './units';
 
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(2); // µm
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('geometry', () => {
   it('rectangle: corners, perimeter, area, zero closure', () => {
     const { outline } = room12x10()!;
@@ -96,6 +107,9 @@ describe('geometry', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('hit testing and bounds', () => {
   const doc = () => run([{ t: 'feature.add', feature: door('d1', 'w1', feet(4), feet(3)) }], room12x10()) as Layout;
 
@@ -120,6 +134,9 @@ describe('hit testing and bounds', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('sketch snapping', () => {
   it('wobbly taps become a square, closed rectangle', () => {
     const taps = [

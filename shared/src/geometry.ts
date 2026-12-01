@@ -1,3 +1,17 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * geometry.ts
+ *
+ * Geometry derived from a layout: corners, wall segments, closure, area, feature
+ * positions, measurement guides and hit testing.
+ *
+ * Nothing here is stored, so the drawing can never disagree with the measurements.
+ * World coordinates are µm, x right, y up, with the first corner at the origin.
+ *
+ * @module shared/geometry
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   isWallFeature,
   type Dimension,
@@ -20,12 +34,18 @@ export interface Point {
   y: number;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One wall as a straight line from corner `a` to corner `b`.
+ */
 export interface Segment {
   wallId: string;
   a: Point;
   b: Point;
   length: Um;
   measured: boolean;
+
+  /** True for the derived wall from the last corner back to the first. */
   closing: boolean;
 }
 
@@ -115,7 +135,10 @@ export function corners(outline: Outline): Point[] {
   return points;
 }
 
-/** Every wall as a line segment, plus the derived closing wall when the outline is closed. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns every wall as a line segment, plus the derived closing wall when the outline is closed.
+ */
 export function segments(outline: Outline): Segment[] {
   const points = corners(outline);
   const result: Segment[] = outline.walls.map((w, i) => ({
@@ -126,6 +149,7 @@ export function segments(outline: Outline): Segment[] {
     measured: w.length.value !== null,
     closing: false,
   }));
+
   if (outline.closingWallId) {
     const a = points[points.length - 1]!;
     const b = points[0]!;
@@ -142,15 +166,23 @@ export function segmentFor(outline: Outline, wallId: string): Segment | undefine
   return segments(outline).find((s) => s.wallId === wallId);
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Compares the closing wall implied by the drawn walls with its measurement, or null for an open outline.
+ */
 export function closure(outline: Outline): Closure | null {
   const closing = segments(outline).find((s) => s.closing);
+
   if (!closing) return null;
   const computed = Math.round(closing.length);
   const measured = outline.closingLength.value;
   return { computed, measured, error: measured === null ? null : measured - computed };
 }
 
-/** Linear length: fences and trim. Includes the computed closing wall when closed. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the linear length (fences and trim), including the computed closing wall when closed.
+ */
 export const perimeter = (outline: Outline): Um => Math.round(segments(outline).reduce((sum, s) => sum + s.length, 0));
 
 /**
@@ -173,6 +205,7 @@ export function area(outline: Outline): SqUm | null {
  */
 export function wallFeatureSpan(layout: Layout, f: WallFeature): { a: Point; b: Point } | null {
   const s = segmentFor(layout.outline, f.wallId);
+
   if (!s) return null;
   const { ux, uy } = wallFrame(s);
   const offset = valueOrSketch(f.offset, f.sketch.offset);
@@ -215,7 +248,15 @@ export function featureFits(layout: Layout, f: Feature): boolean {
   return end <= s.length + 1; // 1 µm slack for float rounding
 }
 
-/** What to draw so Dana can see exactly which distance the armed measurement means. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Measurement guides
+ */
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns what to draw so the crew can see exactly which distance the armed measurement means.
+ */
 export function measureGuide(layout: Layout, target: DimensionTarget): Guide | null {
   if (target.kind !== 'feature') return null;
   const f = layout.features[target.featureId];
@@ -271,8 +312,11 @@ export function outwardNormal(outline: Outline, wallId: string): Point | null {
  */
 
 /**
- * What a tap at `p` refers to, within `radius` (world µm; callers convert a glove-sized
- * screen radius). Features win over the wall they sit on, so a door is selectable.
+ * ---------------------------------------------------------------------------------------------------
+ * Returns what a tap at `p` refers to, or null.
+ *
+ * @param radius - Tap tolerance in world µm; callers convert a glove-sized screen radius.
+ * @remarks Features win over the wall they sit on, so a door is selectable.
  */
 export function hitTest(layout: Layout, p: Point, radius: number): Hit | null {
   const candidates: { hit: Hit; d: number }[] = [];
@@ -301,7 +345,10 @@ export function hitTest(layout: Layout, p: Point, radius: number): Hit | null {
   return best?.hit ?? null;
 }
 
-/** Extent of everything drawn (corners and posts), or null for an empty layout. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the extent of everything drawn (corners and posts), or null for an empty layout.
+ */
 export function bounds(layout: Layout): Bounds | null {
   const points = layout.outline.walls.length ? corners(layout.outline) : [];
   for (const f of Object.values(layout.features)) {

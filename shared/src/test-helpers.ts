@@ -12,6 +12,9 @@ import { EMPTY_DIMENSION, type Feature, type LayoutDoc, type Wall } from './mode
 import { applyOp, type Op } from './ops';
 import { feet, type Um } from './units';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export const wall = (id: string, turnDeg: number, sketchUm: Um, measured?: Um): Wall => ({
   id,
   turnDeg,
@@ -19,6 +22,9 @@ export const wall = (id: string, turnDeg: number, sketchUm: Um, measured?: Um): 
   length: measured === undefined ? EMPTY_DIMENSION : { value: measured, source: 'tape' },
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export const door = (id: string, wallId: string, offset: Um, width: Um): Feature => ({
   id,
   kind: 'door',
@@ -28,9 +34,15 @@ export const door = (id: string, wallId: string, offset: Um, width: Um): Feature
   sketch: { offset, width },
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export const run = (ops: Op[], start: LayoutDoc = null): LayoutDoc => ops.reduce(applyOp, start);
 
-/** A 12' × 10' room drawn counter-clockwise from the origin and closed. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A 12' × 10' room drawn counter-clockwise from the origin and closed.
+ */
 export const room12x10 = (): LayoutDoc =>
   run([
     { t: 'layout.create', name: 'Kitchen', kind: 'room' },

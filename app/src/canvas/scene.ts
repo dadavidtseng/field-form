@@ -1,3 +1,14 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * scene.ts
+ *
+ * Turns a layout into flat drawing instructions in canvas world units (inches, y up).
+ * Inches rather than µm keep numbers small enough for Skia's 32-bit floats at any zoom.
+ *
+ * @module app/canvas/scene
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   UM_PER_INCH,
   valueOrSketch,
@@ -14,6 +25,9 @@ import {
 
 const toIn = (p: Point): Point => ({ x: p.x / UM_PER_INCH, y: p.y / UM_PER_INCH });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export interface WallLine {
   id: string;
   a: Point;
@@ -21,6 +35,9 @@ export interface WallLine {
   measured: boolean;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export interface FeatureMark {
   id: string;
   kind: Feature['kind'];
@@ -32,6 +49,9 @@ export interface FeatureMark {
   size: number;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export interface Label {
   key: string;
   at: Point;
@@ -40,6 +60,9 @@ export interface Label {
   text: string;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export interface Scene {
   walls: WallLine[];
   features: FeatureMark[];
@@ -48,13 +71,19 @@ export interface Scene {
 
 const DEFAULT_POST_IN = 4;
 
-/** Signed area > 0 means the walls were drawn counter-clockwise, so the inside is on the left. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Signed area > 0 means the walls were drawn counter-clockwise, so the inside is on the left.
+ */
 function insideIsLeft(walls: WallLine[]): boolean {
   let twice = 0;
   for (const w of walls) twice += w.a.x * w.b.y - w.b.x * w.a.y;
   return twice >= 0;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export function buildScene(layout: Layout, system: UnitSystem = 'imperial'): Scene {
   const segs = segments(layout.outline);
   const walls: WallLine[] = segs.map((s) => ({

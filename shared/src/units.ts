@@ -2,13 +2,19 @@
  * ---------------------------------------------------------------------------------------------------
  * units.ts
  *
- * Lengths are stored as integer micrometres (1 in = 25 400 µm exactly), so unit
- * conversion and rounding only ever happen at the display edge, never in stored data.
+ * Length units: conversion, display and parsing.
  *
- * @module shared/src
+ * Lengths are stored as integer micrometres (1 in = 25 400 µm exactly), so unit conversion
+ * and rounding only ever happen at the display edge, never in stored data.
+ *
+ * @module shared/units
  * ---------------------------------------------------------------------------------------------------
  */
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A length in micrometres.
+ */
 export type Um = number;
 
 /**
@@ -17,6 +23,11 @@ export type Um = number;
  */
 export type SqUm = number;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * How lengths are shown: feet-inches or millimetres.
+ * Stored data is the same either way.
+ */
 export type UnitSystem = 'imperial' | 'metric';
 
 export const UM_PER_INCH = 25_400;
@@ -30,7 +41,17 @@ const SQ_UM_PER_SQ_M = 1e12;
  * Converts inches to whole micrometres.
  */
 export const inches = (n: number): Um => Math.round(n * UM_PER_INCH);
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Converts feet to whole micrometres.
+ */
 export const feet = (n: number): Um => Math.round(n * UM_PER_FOOT);
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Converts millimetres to whole micrometres.
+ */
 export const mm = (n: number): Um => Math.round(n * UM_PER_MM);
 
 /**
@@ -42,7 +63,8 @@ export function formatLength(um: Um, system: UnitSystem = 'imperial', detail = f
 }
 
 /**
- * `12' 4-3/8"` style, rounded to the nearest 1/denominator inch with carry
+ * ---------------------------------------------------------------------------------------------------
+ * Formats a length as `12' 4-3/8"`, rounded to the nearest 1/`denominator` inch with carry
  * (11-63/64" at 1/16 becomes 1' 0"). Under a foot the feet part is omitted.
  */
 export function formatFeetInches(um: Um, denominator = 16): string {
@@ -79,7 +101,10 @@ function formatMillimetres(um: Um, decimals: number): string {
   return `${(um / UM_PER_MM).toFixed(decimals)} mm`;
 }
 
-/** The other system, for showing a value's secondary reading (e.g. mm under ft-in). */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the other unit system, for showing a value's secondary reading (e.g. mm under ft-in).
+ */
 export const otherSystem = (system: UnitSystem): UnitSystem => (system === 'imperial' ? 'metric' : 'imperial');
 
 /**
@@ -100,9 +125,12 @@ const INCH_MARK = /("|in)$/;
 const MM_PER_METRIC_UNIT = { mm: 1, cm: 10, m: 1000 } as const;
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * Parses what a person types or reads off a plan: `12' 4-3/8"`, `12'4 3/8`, `4-3/8"`,
- * `3/8"`, `12.5'`, `150.5"`, `3760 mm`, `376 cm`, `3.76 m`. A bare number uses
- * `defaultUnit`. Returns null for anything it cannot read unambiguously.
+ * `3/8"`, `12.5'`, `150.5"`, `3760 mm`, `376 cm`, `3.76 m`.
+ *
+ * @param defaultUnit - Unit for a bare number with no mark, e.g. `150`.
+ * @returns The length, or null for anything it cannot read unambiguously.
  */
 export function parseLength(input: string, defaultUnit: 'in' | 'mm' = 'in'): Um | null {
   const s = normalizeMarks(input);

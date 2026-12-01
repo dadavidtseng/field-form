@@ -1,3 +1,14 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * ops.ts
+ *
+ * Ops are the only way a layout changes. The same pure reducer runs on the device
+ * (optimistically) and on the server (authoritatively), so they cannot disagree.
+ *
+ * @module shared/ops
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { z } from 'zod';
 import {
   Comment,
@@ -12,9 +23,6 @@ import {
   type Layout,
   type LayoutDoc,
 } from './model';
-
-// Ops are the only way a layout changes. The same pure reducer runs on the device
-// (optimistically) and on the server (authoritatively), so they cannot disagree.
 
 const Id = z.string().min(1).max(64);
 const Name = z.string().trim().min(1).max(120);
@@ -44,14 +52,20 @@ const baseOps = [
 export const BaseOp = z.discriminatedUnion('t', [...baseOps]);
 export type BaseOp = z.infer<typeof BaseOp>;
 
-/** One user action = one op. A batch applies all of its ops or none, and undoes as one step. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One user action = one op. A batch applies all of its ops or none, and undoes as one step.
+ */
 export const Op = z.discriminatedUnion('t', [
   ...baseOps,
   z.object({ t: z.literal('batch'), ops: z.array(BaseOp).max(500) }),
 ]);
 export type Op = z.infer<typeof Op>;
 
-/** A domain precondition failed. Maps to the `conflict` rejection code. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A domain precondition failed. Maps to the `conflict` rejection code.
+ */
 export class OpError extends Error {
   readonly code = 'conflict' as const;
   constructor(message: string) {
@@ -60,6 +74,9 @@ export class OpError extends Error {
   }
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export interface Applied {
   doc: LayoutDoc;
   /** Applying this op to `doc` restores the previous document. Undo sends it as a new op. */
@@ -67,6 +84,7 @@ export interface Applied {
 }
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * Pure: never mutates `doc`. Throws OpError on a failed precondition, in which case the
  * caller still holds the untouched previous document, which is what makes batches atomic.
  */
@@ -86,13 +104,22 @@ export function applyWithInverse(doc: LayoutDoc, op: Op): Applied {
   return { doc: r.doc, inverse: r.inverse.length === 1 && only ? only : { t: 'batch', ops: r.inverse } };
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 export const applyOp = (doc: LayoutDoc, op: Op): LayoutDoc => applyWithInverse(doc, op).doc;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 interface BaseApplied {
   doc: Layout;
   inverse: BaseOp[];
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
   if (op.t === 'layout.create') {
     if (doc) throw new OpError('Layout already exists');
@@ -239,24 +266,39 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
   }
 }
 
-// ---- helpers ----
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Helpers
+ */
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function withOutline(doc: Layout, patch: Partial<Layout['outline']>): Layout {
   return { ...doc, outline: { ...doc.outline, ...patch } };
 }
 
-/** True for any drawn wall or the closing wall. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * True for any drawn wall or the closing wall.
+ */
 function hasWall(doc: Layout, id: string): boolean {
   return doc.outline.closingWallId === id || doc.outline.walls.some((w) => w.id === id);
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function findWall(doc: Layout, id: string): Wall {
   const wall = doc.outline.walls.find((w) => w.id === id);
   if (!wall) throw new OpError(`Wall ${id} does not exist`);
   return wall;
 }
 
-/** Features anchored to a wall, or to the corner that wall starts at, go with it. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Features anchored to a wall, or to the corner that wall starts at, go with it.
+ */
 function detachFeatures(doc: Layout, wallId: string) {
   const kept: Record<string, Feature> = {};
   const removed: Feature[] = [];
@@ -269,6 +311,7 @@ function detachFeatures(doc: Layout, wallId: string) {
 }
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * Comments pinned to a wall or features that are being removed go with them, so none is left
  * pointing at nothing (it could never be seen or resolved, and would block "ready to quote").
  * The inverse re-adds them after their targets.
@@ -289,6 +332,9 @@ function detachComments(doc: Layout, wallId: string | null, features: Feature[])
   };
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function featureField(doc: Layout, featureId: string, field: string): Feature {
   const f = doc.features[featureId];
   if (!f) throw new OpError(`Feature ${featureId} does not exist`);
@@ -298,6 +344,9 @@ function featureField(doc: Layout, featureId: string, field: string): Feature {
   return f;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function readDimension(doc: Layout, target: DimensionTarget): Dimension {
   switch (target.kind) {
     case 'wall':
@@ -312,6 +361,9 @@ function readDimension(doc: Layout, target: DimensionTarget): Dimension {
   }
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function writeDimension(doc: Layout, target: DimensionTarget, dim: Dimension): Layout {
   switch (target.kind) {
     case 'wall':

@@ -46,6 +46,9 @@ const MIN_SCALE = 0.05; // px per inch
 const MAX_SCALE = 40;
 const WALL_PX = 4;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 interface Props {
   layout: Layout | null;
   /** Id of the wall or feature to highlight. */
@@ -65,6 +68,7 @@ interface Props {
 const EMPTY_FRAME = { minX: -feet(10), minY: -feet(10), maxX: feet(10), maxY: feet(10) };
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * The one renderer both screens share. World geometry is drawn in a transformed group
  * (pan/zoom run on the UI thread, no React re-render per frame); line widths and labels
  * stay a constant size on screen so they read at any zoom.
@@ -226,13 +230,19 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
   );
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 interface Widths {
   thin: SharedValue<number>;
   gap: SharedValue<number>;
   highlight: SharedValue<number>;
 }
 
-/** Plan symbols: a gap in the wall, plus a door leaf, a window pane line, or step treads. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Plan symbols: a gap in the wall, plus a door leaf, a window pane line, or step treads.
+ */
 function FeatureShape({ f, selected, widths }: { f: FeatureMark; selected: boolean; widths: Widths }) {
   if (f.kind === 'post') {
     // Structural post: a filled square, the standard plan symbol.
@@ -330,10 +340,16 @@ function stepOutline(a: Point, b: Point, inward: Point) {
 
 const LABEL_GAP_PX = 10;
 const LABEL_HEIGHT_PX = 20;
-/** Moves the text baseline so the glyphs are vertically centred on the anchor point. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Moves the text baseline so the glyphs are vertically centred on the anchor point.
+ */
 const LABEL_BASELINE_PX = 6;
 
-/** A length label that stays the same size on screen and sits just outside its wall. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A length label that stays the same size on screen and sits just outside its wall.
+ */
 function WallLabel({
   label,
   font,
@@ -368,6 +384,7 @@ const GUIDE_OFFSET_PX = 24;
 const CORNER_RADIUS_PX = 10;
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * A plan-style dimension line: the yellow corner it is measured from, a blue line with end
  * dots for the distance, drawn just outside the wall so it never hides the wall or the door.
  * Drawn in screen space (from shared values) so its thickness and offset hold at any zoom.
@@ -434,6 +451,7 @@ const PIN_RADIUS_PX = 14;
 const PIN_OFFSET_PX = 24;
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * An open-comment badge with its count, placed on the inside of its wall or feature: labels and
  * measuring guides are drawn outside, so the two never collide.
  */

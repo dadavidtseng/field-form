@@ -15,7 +15,10 @@ import { inches, type Um } from './units';
 
 export type WallFeatureKind = WallFeature['kind'];
 
-/** Typical sizes, so a new feature is drawn plausibly before it is measured. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Typical sizes, so a new feature is drawn plausibly before it is measured.
+ */
 const DEFAULT_WIDTH: Record<WallFeatureKind, Um> = {
   door: inches(36),
   window: inches(48),
@@ -26,6 +29,9 @@ const DEFAULT_WIDTH: Record<WallFeatureKind, Um> = {
 const SNAP = inches(1);
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function frame(s: Segment) {
   const len = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) || 1;
   const ux = (s.b.x - s.a.x) / len;
@@ -34,6 +40,7 @@ function frame(s: Segment) {
 }
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * A door/window/opening/step centred on where the wall was tapped (or mid-wall), clamped so it
  * stays on the wall. Null if the wall no longer exists.
  */
@@ -65,6 +72,7 @@ export function placeWallFeature(
 }
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * A post at the tap, anchored to the nearest corner it lies "ahead" of, with its position
  * expressed as the two distances Dana will measure: along that wall, and out from it.
  */
@@ -97,7 +105,10 @@ const KIND_NAME: Record<Feature['kind'], string> = {
   post: 'Post',
 };
 
-/** "Door 2", numbered per kind in the order features were added. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * "Door 2", numbered per kind in the order features were added.
+ */
 export function featureNames(layout: Layout): Record<string, string> {
   const counts: Partial<Record<Feature['kind'], number>> = {};
   const names: Record<string, string> = {};
