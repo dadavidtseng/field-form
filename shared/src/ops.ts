@@ -17,14 +17,19 @@ import {
   EMPTY_DIMENSION,
   FEATURE_FIELDS,
   Feature,
+  Id,
   LayoutKind,
   Wall,
+  featureDimension,
   isWallFeature,
   type Layout,
   type LayoutDoc,
 } from './model';
 
-const Id = z.string().min(1).max(64);
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A layout name as typed: trimmed, never empty.
+ */
 const Name = z.string().trim().min(1).max(120);
 
 const baseOps = [
@@ -93,15 +98,18 @@ export function applyWithInverse(doc: LayoutDoc, op: Op): Applied {
     let current = doc;
     const inverse: BaseOp[] = [];
     for (const step of op.ops) {
-      const r = applyBase(current, step);
-      current = r.doc;
-      inverse.unshift(...r.inverse); // undo in reverse order
+      const applied = applyBase(current, step);
+      current = applied.doc;
+      inverse.unshift(...applied.inverse); // undo in reverse order
     }
     return { doc: current, inverse: { t: 'batch', ops: inverse } };
   }
-  const r = applyBase(doc, op);
-  const [only] = r.inverse;
-  return { doc: r.doc, inverse: r.inverse.length === 1 && only ? only : { t: 'batch', ops: r.inverse } };
+  const applied = applyBase(doc, op);
+  const [only] = applied.inverse;
+  return {
+    doc: applied.doc,
+    inverse: applied.inverse.length === 1 && only ? only : { t: 'batch', ops: applied.inverse },
+  };
 }
 
 /**
@@ -160,7 +168,7 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
     case 'wall.update': {
       const wall = findWall(doc, op.id);
       const before = Object.fromEntries(
-        Object.keys(op.patch).map((k) => [k, wall[k as keyof typeof op.patch]]),
+        Object.keys(op.patch).map((key) => [key, wall[key as keyof typeof op.patch]]),
       ) as typeof op.patch;
       const walls = outline.walls.map((w) => (w.id === op.id ? { ...w, ...op.patch } : w));
       return { doc: withOutline(doc, { walls }), inverse: [{ t: 'wall.update', id: op.id, patch: before }] };
@@ -171,14 +179,14 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
       const wall = outline.walls[index];
       if (!wall) throw new OpError(`Wall ${op.id} does not exist`);
       const { kept, removed } = detachFeatures(doc, op.id);
-      const cut = detachComments(doc, op.id, removed);
+      const detached = detachComments(doc, op.id, removed);
       return {
-        doc: { ...withOutline(cut.doc, { walls: outline.walls.filter((w) => w.id !== op.id) }), features: kept },
+        doc: { ...withOutline(detached.doc, { walls: outline.walls.filter((w) => w.id !== op.id) }), features: kept },
         // Restore the wall at the same position, then everything that was attached to it.
         inverse: [
           { t: 'wall.add', wall, index },
           ...removed.map((f) => ({ t: 'feature.add', feature: f }) as const),
-          ...cut.inverse,
+          ...detached.inverse,
         ],
       };
     }
@@ -197,13 +205,13 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
       const id = outline.closingWallId;
       if (!id) throw new OpError('Outline is not closed');
       const { kept, removed } = detachFeatures(doc, id);
-      const cut = detachComments(doc, id, removed);
+      const detached = detachComments(doc, id, removed);
       return {
-        doc: { ...withOutline(cut.doc, { closingWallId: null, closingLength: EMPTY_DIMENSION }), features: kept },
+        doc: { ...withOutline(detached.doc, { closingWallId: null, closingLength: EMPTY_DIMENSION }), features: kept },
         inverse: [
           { t: 'outline.close', closingWallId: id, closingLength: outline.closingLength },
           ...removed.map((f) => ({ t: 'feature.add', feature: f }) as const),
-          ...cut.inverse,
+          ...detached.inverse,
         ],
       };
     }
@@ -211,8 +219,7 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
     case 'feature.add': {
       const f = op.feature;
       if (doc.features[f.id]) throw new OpError(`Feature ${f.id} already exists`);
-      const anchor = isWallFeature(f) ? f.wallId : f.cornerWallId;
-      if (!hasWall(doc, anchor)) throw new OpError(`Cannot add ${f.kind}: its wall was deleted`);
+      if (!hasWall(doc, anchorWallId(f))) throw new OpError(`Cannot add ${f.kind}: its wall was deleted`);
       return {
         doc: { ...doc, features: { ...doc.features, [f.id]: f } },
         inverse: [{ t: 'feature.remove', id: f.id }],
@@ -223,8 +230,8 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
       const f = doc.features[op.id];
       if (!f) throw new OpError(`Feature ${op.id} does not exist`);
       const { [op.id]: _removed, ...features } = doc.features;
-      const cut = detachComments(doc, null, [f]);
-      return { doc: { ...cut.doc, features }, inverse: [{ t: 'feature.add', feature: f }, ...cut.inverse] };
+      const detached = detachComments(doc, null, [f]);
+      return { doc: { ...detached.doc, features }, inverse: [{ t: 'feature.add', feature: f }, ...detached.inverse] };
     }
 
     case 'comment.add': {
@@ -297,14 +304,21 @@ function findWall(doc: Layout, id: string): Wall {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Returns the wall a feature hangs on: its own wall, or the wall that starts at a post's corner.
+ */
+function anchorWallId(f: Feature): string {
+  return isWallFeature(f) ? f.wallId : f.cornerWallId;
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
  * Features anchored to a wall, or to the corner that wall starts at, go with it.
  */
 function detachFeatures(doc: Layout, wallId: string) {
   const kept: Record<string, Feature> = {};
   const removed: Feature[] = [];
   for (const f of Object.values(doc.features)) {
-    const anchor = isWallFeature(f) ? f.wallId : f.cornerWallId;
-    if (anchor === wallId) removed.push(f);
+    if (anchorWallId(f) === wallId) removed.push(f);
     else kept[f.id] = f;
   }
   return { kept, removed };
@@ -317,11 +331,11 @@ function detachFeatures(doc: Layout, wallId: string) {
  * The inverse re-adds them after their targets.
  */
 function detachComments(doc: Layout, wallId: string | null, features: Feature[]) {
-  const gone = new Set(features.map((f) => f.id));
+  const removedFeatureIds = new Set(features.map((f) => f.id));
   const removed = Object.values(doc.comments ?? {}).filter(
     (c) =>
       (c.target?.kind === 'wall' && c.target.wallId === wallId) ||
-      (c.target?.kind === 'feature' && gone.has(c.target.featureId)),
+      (c.target?.kind === 'feature' && removedFeatureIds.has(c.target.featureId)),
   );
   if (removed.length === 0) return { doc, inverse: [] as BaseOp[] };
   const comments = { ...doc.comments };
@@ -335,7 +349,7 @@ function detachComments(doc: Layout, wallId: string | null, features: Feature[])
 /**
  * ---------------------------------------------------------------------------------------------------
  */
-function featureField(doc: Layout, featureId: string, field: string): Feature {
+function findFeatureWithField(doc: Layout, featureId: string, field: string): Feature {
   const f = doc.features[featureId];
   if (!f) throw new OpError(`Feature ${featureId} does not exist`);
   if (!(FEATURE_FIELDS[f.kind] as readonly string[]).includes(field)) {
@@ -355,8 +369,8 @@ function readDimension(doc: Layout, target: DimensionTarget): Dimension {
       if (!doc.outline.closingWallId) throw new OpError('Outline is not closed');
       return doc.outline.closingLength;
     case 'feature': {
-      const f = featureField(doc, target.featureId, target.field);
-      return ((f as Record<string, unknown>)[target.field] as Dimension | undefined) ?? EMPTY_DIMENSION;
+      const f = findFeatureWithField(doc, target.featureId, target.field);
+      return featureDimension(f, target.field) ?? EMPTY_DIMENSION;
     }
   }
 }
@@ -374,7 +388,7 @@ function writeDimension(doc: Layout, target: DimensionTarget, dim: Dimension): L
     case 'closing':
       return withOutline(doc, { closingLength: dim });
     case 'feature': {
-      const f = featureField(doc, target.featureId, target.field);
+      const f = findFeatureWithField(doc, target.featureId, target.field);
       return { ...doc, features: { ...doc.features, [f.id]: { ...f, [target.field]: dim } as Feature } };
     }
   }

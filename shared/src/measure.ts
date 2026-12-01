@@ -13,6 +13,7 @@ import { featureNames } from './features';
 import { area, closure, featureFits, perimeter, segments } from './geometry';
 import {
   DETAIL_FIELDS,
+  featureDimension,
   type Dimension,
   type DimensionTarget,
   type Feature,
@@ -295,14 +296,6 @@ export function layoutSummary(layout: Layout): LayoutSummaryNumbers {
       misfitIds.length === 0 &&
       closureResult?.level !== 'bad',
   };
-}
-
-/**
- * ---------------------------------------------------------------------------------------------------
- * Returns the stored dimension for one field of a feature, if the feature has that field.
- */
-function featureDimension(f: Feature, field: string): Dimension | undefined {
-  return (f as Record<string, unknown>)[field] as Dimension | undefined;
 }
 
 /**

@@ -13,7 +13,12 @@
 
 import { z } from 'zod';
 
-const Id = z.string().min(1).max(64);
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A stable id for a layout, wall, feature, comment, op or client.
+ */
+export const Id = z.string().min(1).max(64);
+
 const LengthUm = z.number().int().nonnegative();
 
 /**
@@ -175,6 +180,14 @@ export type PostFeature = Extract<Feature, { kind: 'post' }>;
  * Narrows a feature to one that sits in a wall.
  */
 export const isWallFeature = (f: Feature): f is WallFeature => f.kind !== 'post';
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the stored dimension for one field of a feature, or undefined if it has none.
+ */
+export function featureDimension(f: Feature, field: string): Dimension | undefined {
+  return (f as Record<string, unknown>)[field] as Dimension | undefined;
+}
 
 /**
  * ---------------------------------------------------------------------------------------------------

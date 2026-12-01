@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LayoutKind } from './model';
+import { Id, LayoutKind } from './model';
 import { Op } from './ops';
 
 // Wire protocol between app and sync server. Every message is JSON with a `type` field.
@@ -8,7 +8,6 @@ import { Op } from './ops';
 
 export const SYNC_PORT = 8787;
 
-const Id = z.string().min(1).max(64);
 const Seq = z.number().int().min(0);
 
 export const Role = z.enum(['field', 'office']);
@@ -106,11 +105,11 @@ export type ServerMsg = z.infer<typeof ServerMsg>;
 
 /** Rejection layer 2: which roles may send which ops. */
 export function canSend(role: Role, op: Op): boolean {
-  const ops = op.t === 'batch' ? op.ops : [op];
-  return ops.every((o) => {
+  const steps = op.t === 'batch' ? op.ops : [op];
+  return steps.every((step) => {
     // Nobody may post a comment in the other role's name.
-    if (o.t === 'comment.add' && o.comment.by !== role) return false;
+    if (step.t === 'comment.add' && step.comment.by !== role) return false;
     // Comments are the office's only write path; the field may send everything.
-    return role === 'field' || o.t.startsWith('comment.');
+    return role === 'field' || step.t.startsWith('comment.');
   });
 }

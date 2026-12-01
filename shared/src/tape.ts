@@ -1,31 +1,31 @@
-import type { MeasurementSource as SourceKind } from './model';
-import { inches, type Um } from './units';
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * tape.ts
+ *
+ * Measurement input. The UI depends only on `ReadingSource`, so a real Bluetooth tape (which needs a
+ * development build, not Expo Go) can replace the simulator without UI changes.
+ *
+ * @module shared/tape
+ * ---------------------------------------------------------------------------------------------------
+ */
 
-// Measurement input. The UI depends only on `ReadingSource`, so a real Bluetooth tape
-// (which needs a development build, not Expo Go) can replace the simulator without UI changes.
+import type { MeasurementSource } from './model';
+import { inches, type Um } from './units';
 
 export interface Reading {
   value: Um;
-  source: Exclude<SourceKind, 'manual'>;
+  source: Exclude<MeasurementSource, 'manual'>;
+
+  /** Name of the device that sent it, e.g. "Simulated tape". */
   device: string;
   at: number;
 }
 
 export interface ReadingSource {
   readonly device: string;
-  onReading(listener: (r: Reading) => void): () => void;
-}
 
-/** Small, fast, seedable PRNG (mulberry32): the same seed always yields the same sequence. */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  /** Subscribes to readings; returns a function that unsubscribes. */
+  onReading(listener: (reading: Reading) => void): () => void;
 }
 
 /**
@@ -44,19 +44,19 @@ interface DeviceSpec {
   resolutionUm: Um;
 }
 
-const TAPE: DeviceSpec = {
+const TAPE_SPEC: DeviceSpec = {
   source: 'tape',
   device: 'Simulated tape',
   maxErrorSteps: 4, // ±1/8" in 32nds
-  stepsToUm: (n) => inches(n / 32),
+  stepsToUm: (steps) => inches(steps / 32),
   resolutionUm: 1,
 };
 
-const CALIPER: DeviceSpec = {
+const CALIPER_SPEC: DeviceSpec = {
   source: 'caliper',
   device: 'Simulated caliper',
   maxErrorSteps: 5, // ±0.05 mm in hundredths
-  stepsToUm: (n) => n * 10,
+  stepsToUm: (steps) => steps * 10,
   resolutionUm: 10, // 0.01 mm
 };
 
@@ -66,7 +66,7 @@ const CALIPER: DeviceSpec = {
  */
 export class SimulatedDevice implements ReadingSource {
   readonly device: string;
-  private readonly listeners = new Set<(r: Reading) => void>();
+  private readonly listeners = new Set<(reading: Reading) => void>();
   private random: () => number;
 
   constructor(
@@ -78,19 +78,19 @@ export class SimulatedDevice implements ReadingSource {
     this.random = mulberry32(seed);
   }
 
-  onReading(listener: (r: Reading) => void): () => void {
+  onReading(listener: (reading: Reading) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
   press(value: Um, realisticError = false): Reading {
-    let v = Math.round(value / this.spec.resolutionUm) * this.spec.resolutionUm;
+    let measured = Math.round(value / this.spec.resolutionUm) * this.spec.resolutionUm;
     if (realisticError) {
       const steps = Math.round((this.random() * 2 - 1) * this.spec.maxErrorSteps);
-      v = Math.max(0, v + this.spec.stepsToUm(steps));
+      measured = Math.max(0, measured + this.spec.stepsToUm(steps));
     }
-    const reading: Reading = { value: v, source: this.spec.source, device: this.device, at: this.now() };
-    for (const l of this.listeners) l(reading);
+    const reading: Reading = { value: measured, source: this.spec.source, device: this.device, at: this.now() };
+    for (const listener of this.listeners) listener(reading);
     return reading;
   }
 
@@ -103,13 +103,28 @@ export class SimulatedDevice implements ReadingSource {
 /** A tape measure: up to ±1/8" of error. */
 export class SimulatedTape extends SimulatedDevice {
   constructor(seed = 42, now: () => number = Date.now) {
-    super(TAPE, seed, now);
+    super(TAPE_SPEC, seed, now);
   }
 }
 
 /** Calipers for fine detail: 0.01 mm resolution, up to ±0.05 mm of error. */
 export class SimulatedCaliper extends SimulatedDevice {
   constructor(seed = 7, now: () => number = Date.now) {
-    super(CALIPER, seed, now);
+    super(CALIPER_SPEC, seed, now);
   }
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Small, fast, seedable PRNG (mulberry32): the same seed always yields the same sequence.
+ */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }

@@ -57,47 +57,56 @@ export function restoreState<D, O>(
   return rebuild({ confirmed, lastSeq, pending, view: confirmed }, apply);
 }
 
-/** Apply a new local op optimistically. Throws (and changes nothing) if it fails on the current view. */
-export function submitLocal<D, O>(s: SyncState<D, O>, p: Pending<O>, apply: Apply<D, O>): SyncState<D, O> {
-  const view = apply(s.view, p.op);
-  return { ...s, pending: [...s.pending, p], view };
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Applies a new local op optimistically. Throws (and changes nothing) if it fails on the current view.
+ */
+export function submitLocal<D, O>(state: SyncState<D, O>, local: Pending<O>, apply: Apply<D, O>): SyncState<D, O> {
+  const view = apply(state.view, local.op);
+  return { ...state, pending: [...state.pending, local], view };
 }
 
 /** Rules 1–4 of the commit contract. */
 export function receiveCommit<D, O>(
-  s: SyncState<D, O>,
-  c: { seq: number; opId: string; op: O },
+  state: SyncState<D, O>,
+  commit: { seq: number; opId: string; op: O },
   apply: Apply<D, O>,
 ): Transition<D, O> {
-  if (c.seq <= s.lastSeq) return { state: s, dropped: [] }; // 1. already applied
-  if (c.seq !== s.lastSeq + 1) throw new SyncGapError(s.lastSeq + 1, c.seq);
-  const confirmed = apply(s.confirmed, c.op); // 2. server order is authoritative
-  const pending = s.pending.filter((p) => p.opId !== c.opId); // 3. our own op came back
-  return rebuild({ ...s, confirmed, lastSeq: c.seq, pending }, apply); // 4.
+  if (commit.seq <= state.lastSeq) return { state, dropped: [] };
+  if (commit.seq !== state.lastSeq + 1) throw new SyncGapError(state.lastSeq + 1, commit.seq);
+
+  // Server order is authoritative: the commit goes onto `confirmed`, then pending ops are replayed.
+  const confirmed = apply(state.confirmed, commit.op);
+  const pending = state.pending.filter((p) => p.opId !== commit.opId);
+  return rebuild({ ...state, confirmed, lastSeq: commit.seq, pending }, apply);
 }
 
 /** Remove a rejected op, then drop any pending op that depended on it. */
 export function receiveReject<D, O>(
-  s: SyncState<D, O>,
-  r: { opId: string; message: string },
+  state: SyncState<D, O>,
+  rejection: { opId: string; message: string },
   apply: Apply<D, O>,
 ): Transition<D, O> {
-  const rejected = s.pending.find((p) => p.opId === r.opId);
-  if (!rejected) return { state: s, dropped: [] };
-  const pending = s.pending.filter((p) => p.opId !== r.opId);
-  return rebuild({ ...s, pending }, apply, [{ ...rejected, reason: r.message }]);
+  const rejected = state.pending.find((p) => p.opId === rejection.opId);
+  if (!rejected) return { state, dropped: [] };
+  const pending = state.pending.filter((p) => p.opId !== rejection.opId);
+  return rebuild({ ...state, pending }, apply, [{ ...rejected, reason: rejection.message }]);
 }
 
-function rebuild<D, O>(s: SyncState<D, O>, apply: Apply<D, O>, dropped: Dropped<O>[] = []): Transition<D, O> {
-  let view = s.confirmed;
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Recomputes the view from `confirmed` and the pending ops, dropping any op that now fails.
+ */
+function rebuild<D, O>(state: SyncState<D, O>, apply: Apply<D, O>, dropped: Dropped<O>[] = []): Transition<D, O> {
+  let view = state.confirmed;
   const kept: Pending<O>[] = [];
-  for (const p of s.pending) {
+  for (const p of state.pending) {
     try {
       view = apply(view, p.op);
       kept.push(p);
-    } catch (e) {
-      dropped.push({ ...p, reason: e instanceof Error ? e.message : String(e) });
+    } catch (error) {
+      dropped.push({ ...p, reason: error instanceof Error ? error.message : String(error) });
     }
   }
-  return { state: { ...s, pending: kept, view }, dropped };
+  return { state: { ...state, pending: kept, view }, dropped };
 }
