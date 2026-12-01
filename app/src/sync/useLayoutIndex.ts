@@ -1,3 +1,14 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * useLayoutIndex.ts
+ *
+ * The live list of layouts for the list screen: the server's list, plus spaces saved only on this
+ * device.
+ *
+ * @module app/sync/useLayoutIndex
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { applyOp, restoreState, type LayoutDoc, type LayoutSummary, type Op, type Role } from '@field-form/shared';
 import { useEffect, useMemo } from 'react';
 import { useStore } from 'zustand';
@@ -7,11 +18,19 @@ import { CLIENT_ID } from './clientId';
 import { sqliteStorage } from './localStore';
 import { syncUrl } from './serverUrl';
 
-/** A list row; `unsynced` marks a space that so far exists only on this device. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A list row; `unsynced` marks a space that so far exists only on this device.
+ */
 export type LayoutRow = LayoutSummary & { unsynced?: boolean };
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * What the server has sent so far, and the connection status.
+ */
 interface IndexSnapshot {
   layouts: LayoutSummary[];
+
   /** False until the server's first list arrives (e.g. the app was restarted with no signal). */
   received: boolean;
   status: SocketStatus;

@@ -1,17 +1,34 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * localStore.ts
+ *
+ * On-device storage for sync state, in SQLite, so unsent edits survive an app restart.
+ *
+ * @module app/sync/localStore
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import type { LayoutDoc, Op, Pending } from '@field-form/shared';
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 
-/** What has to survive an app restart for one layout. The view is always recomputed from it. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * What has to survive an app restart for one layout. The view is always recomputed from it.
+ */
 export interface SavedState {
   confirmed: LayoutDoc;
   lastSeq: number;
   pending: Pending<Op>[];
 }
 
-/** Storage seam, so the sync client does not depend on SQLite directly. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Storage seam, so the sync client does not depend on SQLite directly.
+ */
 export interface StateStorage {
   load(layoutId: string): SavedState | null;
   save(layoutId: string, state: SavedState): void;
+
   /** Every layout saved on this device, newest first (for spaces the server has not seen yet). */
   list(): { layoutId: string; savedAt: number; state: SavedState }[];
 }
@@ -27,6 +44,10 @@ interface StateRow {
   saved_at: number;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One row of the `pending_op` table, as read back.
+ */
 interface PendingRow {
   op_id: string;
   op: string;
@@ -34,7 +55,11 @@ interface PendingRow {
 
 let openedDatabase: SQLiteDatabase | null = null;
 
-/** expo-sqlite implementation. The whole state is rewritten in one transaction: a crash keeps the old or the new, never half. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * expo-sqlite implementation. The whole state is rewritten in one transaction: a crash keeps the old
+ * or the new, never half.
+ */
 export const sqliteStorage: StateStorage = {
   load(layoutId) {
     const db = getDatabase();

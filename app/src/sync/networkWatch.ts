@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * networkWatch.ts
+ *
+ * Tells sockets when the device comes back online.
+ *
+ * @module app/sync/networkWatch
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import NetInfo from '@react-native-community/netinfo';
 
 type Listener = () => void;
@@ -7,6 +17,7 @@ let wasConnected: boolean | null = null;
 let stopNetInfo: (() => void) | null = null;
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * Calls `listener` whenever the device goes from offline to connected, so sockets can retry
  * at once instead of waiting out their backoff. "Connected" rather than "internet reachable":
  * a job-site network may reach the sync server without reaching the internet.

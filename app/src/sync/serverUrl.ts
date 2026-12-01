@@ -1,9 +1,20 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * serverUrl.ts
+ *
+ * Where the app finds the sync server.
+ *
+ * @module app/sync/serverUrl
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { SYNC_PORT } from '@field-form/shared';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 /**
- * Where the sync server lives, with zero configuration for reviewers.
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the sync server's URL, with zero configuration for reviewers.
  * The server runs on the same machine as Metro, so reuse Metro's host:
  * - physical device: hostUri is the dev machine's LAN IP
  * - Android emulator: localhost means the emulator itself, so map to 10.0.2.2

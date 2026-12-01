@@ -1,3 +1,16 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * SyncClient.ts
+ *
+ * Connects one layout to the shared sync state machine. All ordering, replay and rejection rules live
+ * in `@field-form/shared`; this class only feeds it messages.
+ *
+ * State is saved on the device after every change, so unsent edits survive an app restart.
+ *
+ * @module app/sync/SyncClient
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   OpError,
   SyncGapError,
@@ -20,8 +33,16 @@ import { createStore } from 'zustand/vanilla';
 import { ReconnectingSocket } from './ReconnectingSocket';
 import { sqliteStorage, type StateStorage } from './localStore';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Where syncing stands: connecting, catching up after connecting, up to date, or offline.
+ */
 export type SyncStatus = 'connecting' | 'syncing' | 'online' | 'offline';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Everything a screen reads from the sync client.
+ */
 export interface SyncSnapshot {
   view: LayoutDoc;
   status: SyncStatus;
@@ -35,9 +56,8 @@ export interface SyncSnapshot {
 }
 
 /**
- * Connects one layout to the shared sync state machine. All ordering, replay and rejection
- * rules live in `@field-form/shared`; this class only feeds it messages.
- * State is saved on the device after every change, so unsent edits survive an app restart.
+ * ---------------------------------------------------------------------------------------------------
+ * Keeps one layout in sync for one screen, and publishes what that screen shows through `store`.
  */
 export class SyncClient {
   readonly store = createStore<SyncSnapshot>(() => ({
@@ -80,16 +100,17 @@ export class SyncClient {
     });
   }
 
+  /** Connects, then keeps reconnecting until `stop()`. */
   start(): void {
     this.socket.start();
   }
 
-  /** Local state is kept, so a later `start()` resumes from `lastSeq`. */
+  /** Disconnects. Local state is kept, so a later `start()` resumes from `lastSeq`. */
   stop(): void {
     this.socket.stop();
   }
 
-  /** Apply locally and send. Returns an error message if the edit is invalid right now. */
+  /** Applies an edit locally and sends it. Returns an error message if the edit is invalid right now. */
   submit = (op: Op, options: { undoable?: boolean } = {}): string | null => {
     const pending = { opId: randomUUID(), op };
     let inverse: Op;
@@ -109,7 +130,7 @@ export class SyncClient {
   };
 
   /**
-   * Undo this device's last edit by sending its inverse as a new edit, so undo syncs like any
+   * Undoes this device's last edit by sending its inverse as a new edit, so undo syncs like any
    * other change and history is never rewritten. Returns an error if it no longer applies.
    */
   undo = (): string | null => {
@@ -160,13 +181,14 @@ export class SyncClient {
     this.publish();
   }
 
+  /** Saves the confirmed document, `lastSeq` and pending edits on the device. */
   private persist(): void {
     const { confirmed, lastSeq, pending } = this.state;
     this.tryStorage(() => this.storage.save(this.layoutId, { confirmed, lastSeq, pending }));
   }
 
   /**
-   * Storage failing (e.g. a full disk) must not stop Dana working: edits still sync while
+   * Runs a storage action. Storage failing (e.g. a full disk) must not stop Dana working: edits still sync while
    * online, so warn instead of crashing.
    */
   private tryStorage<T>(action: () => T): T | null {
@@ -179,6 +201,7 @@ export class SyncClient {
     }
   }
 
+  /** Shows the first dropped edit as the notice, with a count of any related ones. */
   private report(dropped: Dropped<Op>[]): void {
     const [first, ...rest] = dropped;
     if (!first) return;
@@ -186,6 +209,7 @@ export class SyncClient {
     this.store.setState({ notice: `Couldn't apply ${first.op.t}: ${first.reason}${more}` });
   }
 
+  /** Copies the current state into `store`, which re-renders the screen. */
   private publish(): void {
     this.store.setState({
       view: this.state.view,

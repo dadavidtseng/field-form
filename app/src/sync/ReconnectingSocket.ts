@@ -1,3 +1,14 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * ReconnectingSocket.ts
+ *
+ * A WebSocket that keeps reconnecting while started, and only ever delivers messages that match the
+ * server schema. Shared by the layout list and the per-layout sync client.
+ *
+ * @module app/sync/ReconnectingSocket
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { ServerMsg, type ClientMsg } from '@field-form/shared';
 import { onNetworkBack } from './networkWatch';
 
@@ -10,16 +21,22 @@ const MAX_BACKOFF_MS = 10_000;
  */
 export type SocketStatus = 'connecting' | 'open' | 'offline';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Callbacks the socket's owner provides.
+ */
 export interface SocketHandlers {
   /** Connected (again): send the opening message, e.g. `hello` with the current `lastSeq`. */
   onOpen(): void;
+
+  /** A message from the server that passed schema validation. */
   onMessage(msg: ServerMsg): void;
   onStatus(status: SocketStatus): void;
 }
 
 /**
- * A WebSocket that keeps reconnecting while started, and only ever delivers messages
- * that match the server schema. Shared by the layout list and the per-layout sync client.
+ * ---------------------------------------------------------------------------------------------------
+ * Reconnects with capped, jittered exponential backoff, and at once when the network comes back.
  */
 export class ReconnectingSocket {
   private socket: WebSocket | null = null;
@@ -33,7 +50,7 @@ export class ReconnectingSocket {
     private readonly handlers: SocketHandlers,
   ) {}
 
-  /** Connect and keep reconnecting until `stop()`. Idempotent. */
+  /** Connects and keeps reconnecting until `stop()`. Idempotent. */
   start(): void {
     if (this.running) return;
     this.running = true;
@@ -42,7 +59,7 @@ export class ReconnectingSocket {
     this.open();
   }
 
-  /** Disconnect and stop reconnecting. Idempotent. */
+  /** Disconnects and stops reconnecting. Idempotent. */
   stop(): void {
     this.running = false;
     this.stopWatchingNetwork?.();
@@ -65,7 +82,7 @@ export class ReconnectingSocket {
   }
 
   /**
-   * The network just came back: skip the remaining backoff and connect now. Does nothing
+   * The network just came back: skips the remaining backoff and connects now. Does nothing
    * while a connection is open or already being made.
    */
   private retryNow(): void {
@@ -103,6 +120,7 @@ export class ReconnectingSocket {
     };
   }
 
+  /** Waits out the next backoff, then opens again. */
   private scheduleReconnect(): void {
     // Exponential backoff with jitter (capped) so many devices don't reconnect in lockstep after an outage.
     const backoffMs = Math.min(MAX_BACKOFF_MS, MIN_BACKOFF_MS * 2 ** this.attempt);
