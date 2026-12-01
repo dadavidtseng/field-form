@@ -1,7 +1,17 @@
-import { z } from 'zod';
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * model.ts
+ *
+ * The layout domain model: walls, features, measurements and comments.
+ *
+ * Each zod schema here is also the wire format, so the server validates untrusted input against
+ * exactly the types both sides compile against. All lengths are integer micrometres (µm).
+ *
+ * @module shared/model
+ * ---------------------------------------------------------------------------------------------------
+ */
 
-// Domain model. Every schema here is also the wire format, so the server can validate
-// untrusted input against exactly the types both sides compile against.
+import { z } from 'zod';
 
 const Id = z.string().min(1).max(64);
 const LengthUm = z.number().int().nonnegative();
@@ -22,7 +32,11 @@ export const Dimension = z.object({
 });
 export type Dimension = z.infer<typeof Dimension>;
 
-export const EMPTY: Dimension = { value: null };
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * An unmeasured dimension.
+ */
+export const EMPTY_DIMENSION: Dimension = { value: null };
 
 /**
  * One drawn wall. Geometry is derived from the ordered walls ("turtle" style): each wall
@@ -91,6 +105,16 @@ export type Feature = z.infer<typeof Feature>;
 export type FeatureKind = Feature['kind'];
 export type WallFeature = Exclude<Feature, { kind: 'post' }>;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A free-standing post.
+ */
+export type PostFeature = Extract<Feature, { kind: 'post' }>;
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Narrows a feature to one that sits in a wall.
+ */
 export const isWallFeature = (f: Feature): f is WallFeature => f.kind !== 'post';
 
 /** Dimension fields each feature kind may carry, in measuring order (drives auto-advance). */

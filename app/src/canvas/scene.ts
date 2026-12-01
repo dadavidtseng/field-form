@@ -1,6 +1,6 @@
 import {
   UM_PER_INCH,
-  effective,
+  valueOrSketch,
   formatLength,
   isWallFeature,
   postPosition,
@@ -8,38 +8,35 @@ import {
   wallFeatureSpan,
   type Feature,
   type Layout,
-  type Pt,
+  type Point,
   type UnitSystem,
 } from '@field-form/shared';
 
-// Turns a layout into flat drawing instructions in canvas world units (inches, y up).
-// Inches rather than µm keep numbers small enough for Skia's 32-bit floats at any zoom.
-
-const toIn = (p: Pt): Pt => ({ x: p.x / UM_PER_INCH, y: p.y / UM_PER_INCH });
+const toIn = (p: Point): Point => ({ x: p.x / UM_PER_INCH, y: p.y / UM_PER_INCH });
 
 export interface WallLine {
   id: string;
-  a: Pt;
-  b: Pt;
+  a: Point;
+  b: Point;
   measured: boolean;
 }
 
 export interface FeatureMark {
   id: string;
   kind: Feature['kind'];
-  a: Pt;
-  b: Pt;
+  a: Point;
+  b: Point;
   /** Unit normal pointing into the space (doors swing in, steps go out). */
-  inward: Pt;
+  inward: Point;
   /** Post side length, inches. */
   size: number;
 }
 
 export interface Label {
   key: string;
-  at: Pt;
+  at: Point;
   /** Unit normal (world) to push the label off the line, away from the space. */
-  offset: Pt;
+  offset: Point;
   text: string;
 }
 
@@ -68,7 +65,7 @@ export function buildScene(layout: Layout, system: UnitSystem = 'imperial'): Sce
   }));
   const left = insideIsLeft(walls);
 
-  const inwardOf = (a: Pt, b: Pt): Pt => {
+  const inwardOf = (a: Point, b: Point): Point => {
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const nx = -(b.y - a.y) / len;
     const ny = (b.x - a.x) / len;
@@ -100,7 +97,7 @@ export function buildScene(layout: Layout, system: UnitSystem = 'imperial'): Sce
       const c = postPosition(layout, f);
       if (!c) continue;
       const p = toIn(c);
-      const size = effective(f.size, DEFAULT_POST_IN * UM_PER_INCH) / UM_PER_INCH;
+      const size = valueOrSketch(f.size, DEFAULT_POST_IN * UM_PER_INCH) / UM_PER_INCH;
       features.push({ id: f.id, kind: 'post', a: p, b: p, inward: { x: 0, y: 1 }, size });
     }
   }

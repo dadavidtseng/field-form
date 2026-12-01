@@ -1,5 +1,14 @@
-// Builders shared by the unit tests. Not exported from the package index.
-import { EMPTY, type Feature, type LayoutDoc, type Wall } from './model';
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * test-helpers.ts
+ *
+ * Builders shared by the unit tests. Not exported from the package index.
+ *
+ * @module shared/test-helpers
+ * ---------------------------------------------------------------------------------------------------
+ */
+
+import { EMPTY_DIMENSION, type Feature, type LayoutDoc, type Wall } from './model';
 import { applyOp, type Op } from './ops';
 import { feet, type Um } from './units';
 
@@ -7,15 +16,15 @@ export const wall = (id: string, turnDeg: number, sketchUm: Um, measured?: Um): 
   id,
   turnDeg,
   sketchUm,
-  length: measured === undefined ? EMPTY : { value: measured, source: 'tape' },
+  length: measured === undefined ? EMPTY_DIMENSION : { value: measured, source: 'tape' },
 });
 
 export const door = (id: string, wallId: string, offset: Um, width: Um): Feature => ({
   id,
   kind: 'door',
   wallId,
-  offset: EMPTY,
-  width: EMPTY,
+  offset: EMPTY_DIMENSION,
+  width: EMPTY_DIMENSION,
   sketch: { offset, width },
 });
 

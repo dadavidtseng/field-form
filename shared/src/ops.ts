@@ -3,7 +3,7 @@ import {
   Comment,
   Dimension,
   DimensionTarget,
-  EMPTY,
+  EMPTY_DIMENSION,
   FEATURE_FIELDS,
   Feature,
   LayoutKind,
@@ -102,7 +102,7 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
         kind: op.kind,
         archived: false,
         comments: {},
-        outline: { walls: [], closingWallId: null, closingLength: EMPTY },
+        outline: { walls: [], closingWallId: null, closingLength: EMPTY_DIMENSION },
         features: {},
       },
       inverse: [], // layouts are never removed by undo
@@ -161,7 +161,7 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
       if (outline.walls.length < 2) throw new OpError('Draw at least two walls before closing');
       if (hasWall(doc, op.closingWallId)) throw new OpError(`Wall ${op.closingWallId} already exists`);
       return {
-        doc: withOutline(doc, { closingWallId: op.closingWallId, closingLength: op.closingLength ?? EMPTY }),
+        doc: withOutline(doc, { closingWallId: op.closingWallId, closingLength: op.closingLength ?? EMPTY_DIMENSION }),
         inverse: [{ t: 'outline.open' }],
       };
     }
@@ -172,7 +172,7 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
       const { kept, removed } = detachFeatures(doc, id);
       const cut = detachComments(doc, id, removed);
       return {
-        doc: { ...withOutline(cut.doc, { closingWallId: null, closingLength: EMPTY }), features: kept },
+        doc: { ...withOutline(cut.doc, { closingWallId: null, closingLength: EMPTY_DIMENSION }), features: kept },
         inverse: [
           { t: 'outline.close', closingWallId: id, closingLength: outline.closingLength },
           ...removed.map((f) => ({ t: 'feature.add', feature: f }) as const),
@@ -307,7 +307,7 @@ function readDimension(doc: Layout, target: DimensionTarget): Dimension {
       return doc.outline.closingLength;
     case 'feature': {
       const f = featureField(doc, target.featureId, target.field);
-      return ((f as Record<string, unknown>)[target.field] as Dimension | undefined) ?? EMPTY;
+      return ((f as Record<string, unknown>)[target.field] as Dimension | undefined) ?? EMPTY_DIMENSION;
     }
   }
 }

@@ -5,7 +5,7 @@ import {
   measureSlots,
   type CommentTarget,
   type Hit,
-  type Pt,
+  type Point,
 } from '@field-form/shared';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -89,7 +89,7 @@ export default function OfficeLayout() {
     />
   ) : null;
 
-  const onTap = (p: Pt, umPerPx: number) => {
+  const onTap = (p: Point, umPerPx: number) => {
     if (!layout) return;
     setHit(hitTest(layout, p, TAP_RADIUS_PX * umPerPx));
     setActiveKey(null);

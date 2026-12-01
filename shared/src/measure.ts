@@ -10,9 +10,9 @@
  */
 
 import { featureNames } from './features';
-import { SQ_UM_PER_SQ_FT, area, closure, featureFits, perimeter, segments } from './geometry';
+import { area, closure, featureFits, perimeter, segments } from './geometry';
 import { DETAIL_FIELDS, type Dimension, type DimensionTarget, type Feature, type Layout } from './model';
-import { inches, type Um } from './units';
+import { SQ_UM_PER_SQ_FT, inches, type Um } from './units';
 
 export interface Slot {
   target: DimensionTarget;

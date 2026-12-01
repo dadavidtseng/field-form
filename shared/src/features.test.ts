@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { placePost, placeWallFeature, featureNames } from './features';
 import { featureFits, measureGuide, postPosition, wallFeatureSpan } from './geometry';
 import { measureSlots, nextUnmeasured, requiredProgress } from './measure';
-import type { Feature, Layout } from './model';
+import type { Feature, Layout, PostFeature, WallFeature } from './model';
 import { applyOp } from './ops';
 import { room12x10 } from './test-helpers';
 import { feet, inches } from './units';
@@ -36,7 +36,7 @@ describe('placing features', () => {
     const post = placePost(room(), tap, 'p1')!;
     expect(post.kind).toBe('post');
     const doc = add(room(), post);
-    const at = postPosition(doc, post as Extract<Feature, { kind: 'post' }>)!;
+    const at = postPosition(doc, post as PostFeature)!;
     near(at.x, tap.x);
     near(at.y, tap.y);
   });
@@ -59,7 +59,7 @@ describe('measuring from the nearer corner', () => {
       target: { kind: 'feature', featureId: 'd1', field: 'offset' },
       dim: { value: feet(1) },
     }) as Layout;
-    const span = wallFeatureSpan(doc, doc.features.d1 as Exclude<Feature, { kind: 'post' }>)!;
+    const span = wallFeatureSpan(doc, doc.features.d1 as WallFeature)!;
     near(span.b.x, feet(11)); // 1' in from the far corner at 12'
   });
 
@@ -133,7 +133,7 @@ describe('measuring features', () => {
       target: { kind: 'feature', featureId: 'd1', field: 'offset' },
       dim: { value: feet(1) },
     }) as Layout;
-    const span = wallFeatureSpan(doc, doc.features.d1 as Exclude<Feature, { kind: 'post' }>)!;
+    const span = wallFeatureSpan(doc, doc.features.d1 as WallFeature)!;
     near(span.a.x, feet(1));
   });
 });

@@ -7,7 +7,7 @@ import {
   type CommentTarget,
   type DimensionTarget,
   type Layout,
-  type Pt,
+  type Point,
 } from '@field-form/shared';
 
 /** The comment target for whatever is armed or selected (a measurement belongs to its wall or feature). */
@@ -36,10 +36,10 @@ export function commentsOn(layout: Layout, target: CommentTarget): Comment[] {
 export interface Pin {
   key: string;
   /** World µm. */
-  at: Pt;
+  at: Point;
   count: number;
   /** Unit direction (world) to place the badge: into the space, away from labels and guides outside. */
-  inward: Pt;
+  inward: Point;
 }
 
 /** One badge per wall or feature with open comments, at its middle. Space-wide comments have no pin. */
@@ -50,13 +50,13 @@ export function pinsFor(layout: Layout): Pin[] {
     const key = c.target.kind === 'wall' ? `w:${c.target.wallId}` : `f:${c.target.featureId}`;
     counts.set(key, { target: c.target, count: (counts.get(key)?.count ?? 0) + 1 });
   }
-  const inwardFrom = (wallId: string): Pt => {
+  const inwardFrom = (wallId: string): Point => {
     const out = outwardNormal(layout.outline, wallId);
     return out ? { x: -out.x, y: -out.y } : DIAGONAL;
   };
   const pins: Pin[] = [];
   for (const [key, { target, count }] of counts) {
-    let at: Pt | null = null;
+    let at: Point | null = null;
     let inward = DIAGONAL;
     if (target.kind === 'wall') {
       const s = segmentFor(layout.outline, target.wallId);
@@ -76,5 +76,8 @@ export function pinsFor(layout: Layout): Pin[] {
   return pins;
 }
 
-/** Posts are already inside the space, so their badge simply sits up and to the right. */
-const DIAGONAL: Pt = { x: Math.SQRT1_2, y: Math.SQRT1_2 };
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Posts are already inside the space, so their badge simply sits up and to the right.
+ */
+const DIAGONAL: Point = { x: Math.SQRT1_2, y: Math.SQRT1_2 };

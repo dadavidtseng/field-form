@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SQ_UM_PER_SQ_FT,
   area,
   bounds,
   closure,
@@ -11,11 +10,11 @@ import {
   postPosition,
   wallFeatureSpan,
 } from './geometry';
-import type { Feature, Layout } from './model';
+import type { Feature, Layout, PostFeature } from './model';
 import { applyOp } from './ops';
 import { snapCorner, wallsFromCorners } from './sketch';
 import { door, room12x10, run, wall } from './test-helpers';
-import { feet, inches } from './units';
+import { SQ_UM_PER_SQ_FT, feet, inches } from './units';
 
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(2); // µm
 
@@ -83,7 +82,7 @@ describe('geometry', () => {
 
   it('post offsets are measured from its corner along and out from the wall', () => {
     const doc = room12x10() as Layout;
-    const post: Extract<Feature, { kind: 'post' }> = {
+    const post: PostFeature = {
       id: 'p',
       kind: 'post',
       cornerWallId: 'w2', // corner at (12', 0), w2 heads up

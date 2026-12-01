@@ -1,4 +1,12 @@
-import { UM_PER_INCH, bounds, feet, type Guide, type Layout, type Pt } from '@field-form/shared';
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * LayoutCanvas.tsx
+ *
+ * @module app/canvas/LayoutCanvas
+ * ---------------------------------------------------------------------------------------------------
+ */
+
+import { UM_PER_INCH, bounds, feet, type Guide, type Layout, type Point } from '@field-form/shared';
 import {
   Canvas,
   Circle,
@@ -45,13 +53,13 @@ interface Props {
   /** Walls/features that just changed remotely; highlighted briefly so the change is noticed. */
   flashIds?: ReadonlySet<string>;
   /** Single tap, in world µm (y up), with the current µm per screen pixel for hit radii. */
-  onTap?: (world: Pt, umPerPx: number) => void;
+  onTap?: (world: Point, umPerPx: number) => void;
   /** Corners tapped so far in a sketch that is not committed yet (world µm). */
-  draft?: Pt[];
+  draft?: Point[];
   /** The distance Dana is about to measure, drawn as a dimension line from the yellow corner. */
   guide?: Guide | null;
   /** Open-comment badges (world µm) so both roles can see where questions are. */
-  pins?: { key: string; at: Pt; count: number; inward: Pt }[];
+  pins?: { key: string; at: Point; count: number; inward: Point }[];
 }
 
 const EMPTY_FRAME = { minX: -feet(10), minY: -feet(10), maxX: feet(10), maxY: feet(10) };
@@ -242,7 +250,7 @@ function FeatureShape({ f, selected, widths }: { f: FeatureMark; selected: boole
   const len = Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y) || 1;
   const along = { x: (f.b.x - f.a.x) / len, y: (f.b.y - f.a.y) / len };
   const n = f.inward;
-  const at = (p: Pt, d: Pt, k: number): Pt => ({ x: p.x + d.x * k, y: p.y + d.y * k });
+  const at = (p: Point, d: Point, k: number): Point => ({ x: p.x + d.x * k, y: p.y + d.y * k });
   const ink = { color: color.ink, strokeWidth: widths.thin } as const;
   // Jambs: short ticks across the wall at both edges of the opening.
   const jambs = (
@@ -291,8 +299,11 @@ const JAMB_IN = 4;
 const WINDOW_FACE_IN = 2.5;
 const STEP_DEPTH_IN = 12;
 
-/** Quarter circle from the open leaf's tip to the closing jamb, centred on the hinge. */
-function swingArc(hinge: Pt, inward: Pt, along: Pt, radius: number) {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Quarter circle from the open leaf's tip to the closing jamb, centred on the hinge.
+ */
+function swingArc(hinge: Point, inward: Point, along: Point, radius: number) {
   const b = Skia.PathBuilder.Make();
   for (let i = 0; i <= 16; i++) {
     const t = (i / 16) * (Math.PI / 2);
@@ -304,7 +315,10 @@ function swingArc(hinge: Pt, inward: Pt, along: Pt, radius: number) {
   return b.build();
 }
 
-function stepOutline(a: Pt, b: Pt, inward: Pt) {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
+function stepOutline(a: Point, b: Point, inward: Point) {
   const out = { x: -inward.x * STEP_DEPTH_IN, y: -inward.y * STEP_DEPTH_IN };
   return Skia.PathBuilder.Make()
     .moveTo(a.x, a.y)
@@ -430,7 +444,7 @@ function PinBadge({
   tx,
   ty,
 }: {
-  pin: { at: Pt; count: number; inward: Pt };
+  pin: { at: Point; count: number; inward: Point };
   font: SkFont;
   scale: SharedValue<number>;
   tx: SharedValue<number>;

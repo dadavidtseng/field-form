@@ -1,9 +1,17 @@
-import { segmentFor, segments, type Pt, type Segment } from './geometry';
-import { EMPTY, type Feature, type Layout, type WallFeature } from './model';
-import { inches, type Um } from './units';
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * features.ts
+ *
+ * Placing features from a single tap. The tap only sets a sketch position; the real offset and width
+ * come from measurements, exactly like sketched walls.
+ *
+ * @module shared/features
+ * ---------------------------------------------------------------------------------------------------
+ */
 
-// Placing features from a single tap. The tap only sets a sketch position; the real offset
-// and width come from measurements, exactly like sketched walls.
+import { segmentFor, segments, type Point, type Segment } from './geometry';
+import { EMPTY_DIMENSION, type Feature, type Layout, type WallFeature } from './model';
+import { inches, type Um } from './units';
 
 export type WallFeatureKind = WallFeature['kind'];
 
@@ -34,7 +42,7 @@ export function placeWallFeature(
   wallId: string,
   kind: WallFeatureKind,
   id: string,
-  at?: Pt,
+  at?: Point,
 ): WallFeature | null {
   const s = segmentFor(layout.outline, wallId);
   if (!s) return null;
@@ -50,8 +58,8 @@ export function placeWallFeature(
     kind,
     wallId,
     from: fromEnd ? 'end' : 'start',
-    offset: EMPTY,
-    width: EMPTY,
+    offset: EMPTY_DIMENSION,
+    width: EMPTY_DIMENSION,
     sketch: { offset, width },
   } as WallFeature;
 }
@@ -60,7 +68,7 @@ export function placeWallFeature(
  * A post at the tap, anchored to the nearest corner it lies "ahead" of, with its position
  * expressed as the two distances Dana will measure: along that wall, and out from it.
  */
-export function placePost(layout: Layout, at: Pt, id: string): Feature | null {
+export function placePost(layout: Layout, at: Point, id: string): Feature | null {
   const candidates = segments(layout.outline).map((s) => {
     const { ux, uy, nx, ny } = frame(s);
     const dx = (at.x - s.a.x) * ux + (at.y - s.a.y) * uy;
@@ -75,8 +83,8 @@ export function placePost(layout: Layout, at: Pt, id: string): Feature | null {
     id,
     kind: 'post',
     cornerWallId: best.s.wallId,
-    dx: EMPTY,
-    dy: EMPTY,
+    dx: EMPTY_DIMENSION,
+    dy: EMPTY_DIMENSION,
     sketch: { dx: Math.max(0, snap(best.dx)), dy: snap(best.dy) },
   };
 }

@@ -19,7 +19,7 @@ import {
   type LayoutKind,
   type WallFeatureKind,
   type Op,
-  type Pt,
+  type Point,
   type Reading,
   type Slot,
   type Um,
@@ -74,10 +74,10 @@ export default function FieldLayout() {
   const sync = useLayoutSync(id, 'field');
   const layout = sync.view;
 
-  const [draft, setDraft] = useState<Pt[]>([]);
+  const [draft, setDraft] = useState<Point[]>([]);
   const [armedKey, setArmedKey] = useState<string | null>(null);
   /** Where the armed wall was tapped: a new door/window goes there. */
-  const [lastWallTap, setLastWallTap] = useState<Pt | null>(null);
+  const [lastWallTap, setLastWallTap] = useState<Point | null>(null);
   const [placingPost, setPlacingPost] = useState(false);
   const [keypad, setKeypad] = useState<null | 'manual' | 'next'>(null);
   const [nextOverride, setNextOverride] = useState<Um | null>(null);
@@ -121,7 +121,7 @@ export default function FieldLayout() {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
-  const tapWhileSketching = (p: Pt, radius: number) => {
+  const tapWhileSketching = (p: Point, radius: number) => {
     const first = draft[0];
     if (first && draft.length >= 3 && Math.hypot(p.x - first.x, p.y - first.y) <= radius) {
       return finishSketch(true);
@@ -160,7 +160,7 @@ export default function FieldLayout() {
     };
   }, [tape, caliper]);
 
-  const tapWhileMeasuring = (p: Pt, radius: number) => {
+  const tapWhileMeasuring = (p: Point, radius: number) => {
     if (!layout) return;
     if (placingPost) return addPost(p);
     const hit = hitTest(layout, p, radius);
@@ -206,7 +206,7 @@ export default function FieldLayout() {
     addFeature(placeWallFeature(layout, armedWallId, kind, randomUUID(), lastWallTap ?? undefined), 'width');
   };
 
-  function addPost(p: Pt) {
+  function addPost(p: Point) {
     setPlacingPost(false);
     if (layout) addFeature(placePost(layout, p, randomUUID()), 'dx');
   }
@@ -217,7 +217,7 @@ export default function FieldLayout() {
     setArmedKey(null);
   };
 
-  const onTap = (p: Pt, umPerPx: number) =>
+  const onTap = (p: Point, umPerPx: number) =>
     sketching ? tapWhileSketching(p, TAP_RADIUS_PX * umPerPx) : tapWhileMeasuring(p, TAP_RADIUS_PX * umPerPx);
 
   const undo = () => {
