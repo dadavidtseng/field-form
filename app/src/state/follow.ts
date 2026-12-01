@@ -25,10 +25,10 @@ export const useFollowStore = create<FollowState>((set) => ({
  * Only reacts to a *new* live layout, so Marcus can leave one without being pulled back in.
  */
 export function useFollowField(layouts: LayoutSummary[], currentId: string | null) {
-  const follow = useFollowStore((s) => s.follow);
-  const lastFollowedId = useFollowStore((s) => s.lastFollowedId);
-  const viewingId = useFollowStore((s) => s.viewingId);
-  const liveId = layouts.find((l) => l.live)?.id ?? null;
+  const follow = useFollowStore((state) => state.follow);
+  const lastFollowedId = useFollowStore((state) => state.lastFollowedId);
+  const viewingId = useFollowStore((state) => state.viewingId);
+  const liveId = layouts.find((layout) => layout.live)?.id ?? null;
 
   // An open space screen registers itself, so the list underneath it in the stack stays still.
   useEffect(() => {

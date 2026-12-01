@@ -20,7 +20,29 @@ import {
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * The comment target for whatever is armed or selected (a measurement belongs to its wall or feature).
+ * Posts are already inside the space, so their badge simply sits up and to the right.
+ */
+const DIAGONAL: Point = { x: Math.SQRT1_2, y: Math.SQRT1_2 };
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One open-comment badge to draw on the canvas.
+ */
+export interface Pin {
+  key: string;
+
+  /** World µm. */
+  at: Point;
+  count: number;
+
+  /** Unit direction (world) to place the badge: into the space, away from labels and guides outside. */
+  inward: Point;
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the comment target for whatever is armed or selected (a measurement belongs to its wall or
+ * feature).
  */
 export function commentTargetFor(layout: Layout, armed: DimensionTarget | null): CommentTarget {
   if (!armed) return null;
@@ -32,46 +54,26 @@ export function commentTargetFor(layout: Layout, armed: DimensionTarget | null):
 
 /**
  * ---------------------------------------------------------------------------------------------------
- */
-const sameTarget = (a: CommentTarget, b: CommentTarget) =>
-  a === null || b === null
-    ? a === b
-    : a.kind === 'wall' && b.kind === 'wall'
-      ? a.wallId === b.wallId
-      : a.kind === 'feature' && b.kind === 'feature' && a.featureId === b.featureId;
-
-/**
- * ---------------------------------------------------------------------------------------------------
- * Comments pinned to one target, newest first.
+ * Returns the comments pinned to one target, newest first.
  */
 export function commentsOn(layout: Layout, target: CommentTarget): Comment[] {
   return Object.values(layout.comments ?? {})
-    .filter((c) => sameTarget(c.target, target))
+    .filter((comment) => sameTarget(comment.target, target))
     .sort((a, b) => b.at - a.at);
 }
 
 /**
  * ---------------------------------------------------------------------------------------------------
- */
-export interface Pin {
-  key: string;
-  /** World µm. */
-  at: Point;
-  count: number;
-  /** Unit direction (world) to place the badge: into the space, away from labels and guides outside. */
-  inward: Point;
-}
-
-/**
- * ---------------------------------------------------------------------------------------------------
- * One badge per wall or feature with open comments, at its middle. Space-wide comments have no pin.
+ * Returns one badge per wall or feature with open comments, at its middle. Space-wide comments have
+ * no pin.
  */
 export function pinsFor(layout: Layout): Pin[] {
   const counts = new Map<string, { target: NonNullable<CommentTarget>; count: number }>();
-  for (const c of Object.values(layout.comments ?? {})) {
-    if (c.resolved || !c.target) continue;
-    const key = c.target.kind === 'wall' ? `w:${c.target.wallId}` : `f:${c.target.featureId}`;
-    counts.set(key, { target: c.target, count: (counts.get(key)?.count ?? 0) + 1 });
+  for (const comment of Object.values(layout.comments ?? {})) {
+    if (comment.resolved || !comment.target) continue;
+    const target = comment.target;
+    const key = target.kind === 'wall' ? `w:${target.wallId}` : `f:${target.featureId}`;
+    counts.set(key, { target, count: (counts.get(key)?.count ?? 0) + 1 });
   }
   const inwardFrom = (wallId: string): Point => {
     const out = outwardNormal(layout.outline, wallId);
@@ -82,16 +84,16 @@ export function pinsFor(layout: Layout): Pin[] {
     let at: Point | null = null;
     let inward = DIAGONAL;
     if (target.kind === 'wall') {
-      const s = segmentFor(layout.outline, target.wallId);
-      if (s) at = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
+      const segment = segmentFor(layout.outline, target.wallId);
+      if (segment) at = { x: (segment.a.x + segment.b.x) / 2, y: (segment.a.y + segment.b.y) / 2 };
       inward = inwardFrom(target.wallId);
     } else {
-      const f = layout.features[target.featureId];
-      if (f?.kind === 'post') at = postPosition(layout, f);
-      else if (f) {
-        const span = wallFeatureSpan(layout, f);
+      const feature = layout.features[target.featureId];
+      if (feature?.kind === 'post') at = postPosition(layout, feature);
+      else if (feature) {
+        const span = wallFeatureSpan(layout, feature);
         if (span) at = { x: (span.a.x + span.b.x) / 2, y: (span.a.y + span.b.y) / 2 };
-        inward = inwardFrom(f.wallId);
+        inward = inwardFrom(feature.wallId);
       }
     }
     if (at) pins.push({ key, at, count, inward });
@@ -103,4 +105,8 @@ export function pinsFor(layout: Layout): Pin[] {
  * ---------------------------------------------------------------------------------------------------
  * Posts are already inside the space, so their badge simply sits up and to the right.
  */
-const DIAGONAL: Point = { x: Math.SQRT1_2, y: Math.SQRT1_2 };
+function sameTarget(a: CommentTarget, b: CommentTarget): boolean {
+  if (a === null || b === null) return a === b;
+  if (a.kind === 'wall' && b.kind === 'wall') return a.wallId === b.wallId;
+  return a.kind === 'feature' && b.kind === 'feature' && a.featureId === b.featureId;
+}

@@ -17,13 +17,17 @@ import {
   postPosition,
   segments,
   wallFeatureSpan,
-  type Feature,
+  type FeatureKind,
   type Layout,
   type Point,
   type UnitSystem,
 } from '@field-form/shared';
 
-const toIn = (p: Point): Point => ({ x: p.x / UM_PER_INCH, y: p.y / UM_PER_INCH });
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Side length used to draw a post until its size is measured.
+ */
+const DEFAULT_POST_IN = 4;
 
 /**
  * ---------------------------------------------------------------------------------------------------
@@ -40,7 +44,7 @@ export interface WallLine {
  */
 export interface FeatureMark {
   id: string;
-  kind: Feature['kind'];
+  kind: FeatureKind;
   a: Point;
   b: Point;
   /** Unit normal pointing into the space (doors swing in, steps go out). */
@@ -69,48 +73,36 @@ export interface Scene {
   labels: Label[];
 }
 
-const DEFAULT_POST_IN = 4;
-
-/**
- * ---------------------------------------------------------------------------------------------------
- * Signed area > 0 means the walls were drawn counter-clockwise, so the inside is on the left.
- */
-function insideIsLeft(walls: WallLine[]): boolean {
-  let twice = 0;
-  for (const w of walls) twice += w.a.x * w.b.y - w.b.x * w.a.y;
-  return twice >= 0;
-}
-
 /**
  * ---------------------------------------------------------------------------------------------------
  */
 export function buildScene(layout: Layout, system: UnitSystem = 'imperial'): Scene {
-  const segs = segments(layout.outline);
-  const walls: WallLine[] = segs.map((s) => ({
+  const outlineSegments = segments(layout.outline);
+  const walls: WallLine[] = outlineSegments.map((s) => ({
     id: s.wallId,
-    a: toIn(s.a),
-    b: toIn(s.b),
+    a: toInches(s.a),
+    b: toInches(s.b),
     measured: s.closing ? layout.outline.closingLength.value !== null : s.measured,
   }));
-  const left = insideIsLeft(walls);
+  const insideLeft = insideIsLeft(walls);
 
   const inwardOf = (a: Point, b: Point): Point => {
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const nx = -(b.y - a.y) / len;
-    const ny = (b.x - a.x) / len;
-    return left ? { x: nx, y: ny } : { x: -nx, y: -ny };
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const nx = -(b.y - a.y) / length;
+    const ny = (b.x - a.x) / length;
+    return insideLeft ? { x: nx, y: ny } : { x: -nx, y: -ny };
   };
 
-  const labels: Label[] = segs.map((s, i) => {
-    const w = walls[i]!;
-    const inward = inwardOf(w.a, w.b);
+  const labels: Label[] = outlineSegments.map((s, i) => {
+    const wall = walls[i]!;
+    const inward = inwardOf(wall.a, wall.b);
     const length =
       s.closing && layout.outline.closingLength.value !== null ? layout.outline.closingLength.value : s.length;
     return {
       key: s.wallId,
-      at: { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 },
+      at: { x: (wall.a.x + wall.b.x) / 2, y: (wall.a.y + wall.b.y) / 2 },
       offset: { x: -inward.x, y: -inward.y },
-      text: `${w.measured ? '' : '~'}${formatLength(Math.round(length), system)}`,
+      text: `${wall.measured ? '' : '~'}${formatLength(Math.round(length), system)}`,
     };
   });
 
@@ -119,17 +111,35 @@ export function buildScene(layout: Layout, system: UnitSystem = 'imperial'): Sce
     if (isWallFeature(f)) {
       const span = wallFeatureSpan(layout, f);
       if (!span) continue;
-      const a = toIn(span.a);
-      const b = toIn(span.b);
+      const a = toInches(span.a);
+      const b = toInches(span.b);
       features.push({ id: f.id, kind: f.kind, a, b, inward: inwardOf(a, b), size: 0 });
     } else {
-      const c = postPosition(layout, f);
-      if (!c) continue;
-      const p = toIn(c);
+      const centre = postPosition(layout, f);
+      if (!centre) continue;
+      const centreIn = toInches(centre);
       const size = valueOrSketch(f.size, DEFAULT_POST_IN * UM_PER_INCH) / UM_PER_INCH;
-      features.push({ id: f.id, kind: 'post', a: p, b: p, inward: { x: 0, y: 1 }, size });
+      features.push({ id: f.id, kind: 'post', a: centreIn, b: centreIn, inward: { x: 0, y: 1 }, size });
     }
   }
 
   return { walls, features, labels };
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Converts a point from µm to inches.
+ */
+function toInches(p: Point): Point {
+  return { x: p.x / UM_PER_INCH, y: p.y / UM_PER_INCH };
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Signed area > 0 means the walls were drawn counter-clockwise, so the inside is on the left.
+ */
+function insideIsLeft(walls: WallLine[]): boolean {
+  let twice = 0;
+  for (const wall of walls) twice += wall.a.x * wall.b.y - wall.b.x * wall.a.y;
+  return twice >= 0;
 }

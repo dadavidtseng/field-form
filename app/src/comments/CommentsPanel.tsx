@@ -4,30 +4,34 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BigButton } from '../ui/BigButton';
 import { color } from '../ui/theme';
 
-export const TAG_LABEL: Record<CommentTag, string> = {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The label on each one-tap tag chip.
+ */
+const TAG_LABEL: Record<CommentTag, string> = {
   verify: 'Verify',
   obstruction: 'Obstruction',
   out_of_square: 'Out of square',
   damage: 'Damage',
 };
 
-const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
 /**
  * Two-way notes pinned to one wall, feature or the whole space. A tag is one tap (gloves);
  * text is optional. Either side can resolve or reopen, and comments never change geometry.
  */
-export function CommentsPanel({
-  title,
-  comments,
-  onAdd,
-  onToggle,
-}: {
+interface CommentsPanelProps {
   title: string;
   comments: Comment[];
   onAdd: (tag: CommentTag | undefined, text: string | undefined) => void;
   onToggle: (id: string, resolved: boolean) => void;
-}) {
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Two-way notes pinned to one wall, feature or the whole space. A tag is one tap (gloves);
+ * text is optional. Either side can resolve or reopen, and comments never change geometry.
+ */
+export function CommentsPanel({ title, comments, onAdd, onToggle }: CommentsPanelProps) {
   const [tag, setTag] = useState<CommentTag | undefined>();
   const [text, setText] = useState('');
   const trimmed = text.trim();
@@ -43,34 +47,38 @@ export function CommentsPanel({
     <View style={styles.panel}>
       <Text style={styles.title}>{title}</Text>
       {comments.length === 0 && <Text style={styles.empty}>No comments yet.</Text>}
-      {comments.map((c) => (
-        <View key={c.id} style={[styles.comment, c.resolved && styles.resolved]}>
+      {comments.map((comment) => (
+        <View key={comment.id} style={[styles.comment, comment.resolved && styles.resolved]}>
           <View style={styles.commentMain}>
             <Text style={styles.commentText}>
-              {c.tag ? <Text style={styles.tag}>{TAG_LABEL[c.tag]}</Text> : null}
-              {c.tag && c.text ? ' · ' : ''}
-              {c.text}
+              {comment.tag ? <Text style={styles.tag}>{TAG_LABEL[comment.tag]}</Text> : null}
+              {comment.tag && comment.text ? ' · ' : ''}
+              {comment.text}
             </Text>
             <Text style={styles.meta}>
-              {c.by === 'field' ? 'Field' : 'Office'} · {time(c.at)}
-              {c.resolved ? ' · resolved' : ''}
+              {comment.by === 'field' ? 'Field' : 'Office'} · {formatTime(comment.at)}
+              {comment.resolved ? ' · resolved' : ''}
             </Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={() => onToggle(c.id, !c.resolved)} style={styles.toggle}>
-            <Text style={styles.toggleText}>{c.resolved ? 'Reopen' : 'Resolve'}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onToggle(comment.id, !comment.resolved)}
+            style={styles.toggle}
+          >
+            <Text style={styles.toggleText}>{comment.resolved ? 'Reopen' : 'Resolve'}</Text>
           </Pressable>
         </View>
       ))}
       <View style={styles.tags}>
-        {(Object.keys(TAG_LABEL) as CommentTag[]).map((t) => (
+        {(Object.keys(TAG_LABEL) as CommentTag[]).map((chipTag) => (
           <Pressable
-            key={t}
+            key={chipTag}
             accessibilityRole="button"
-            accessibilityState={{ selected: tag === t }}
-            onPress={() => setTag(tag === t ? undefined : t)}
-            style={[styles.tagChip, tag === t && styles.tagChipActive]}
+            accessibilityState={{ selected: tag === chipTag }}
+            onPress={() => setTag(tag === chipTag ? undefined : chipTag)}
+            style={[styles.tagChip, tag === chipTag && styles.tagChipActive]}
           >
-            <Text style={styles.tagChipText}>{TAG_LABEL[t]}</Text>
+            <Text style={styles.tagChipText}>{TAG_LABEL[chipTag]}</Text>
           </Pressable>
         ))}
       </View>
@@ -87,6 +95,14 @@ export function CommentsPanel({
       <BigButton label="Send comment" onPress={send} />
     </View>
   );
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Formats a timestamp as a short local time, e.g. "3:07 PM".
+ */
+function formatTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 const styles = StyleSheet.create({

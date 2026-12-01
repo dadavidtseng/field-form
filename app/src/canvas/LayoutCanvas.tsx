@@ -31,6 +31,7 @@ import {
   useTapGesture,
 } from 'react-native-gesture-handler';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import type { Pin } from '../comments/targets';
 import { useUnitSystem } from '../state/units';
 import { color } from '../ui/theme';
 import { buildScene, type FeatureMark, type Label } from './scene';
@@ -42,14 +43,41 @@ const font = matchFont({
 });
 
 const FIT_PADDING_PX = 56;
+const MIN_FIT_SPAN_IN = 12;
 const MIN_SCALE = 0.05; // px per inch
 const MAX_SCALE = 40;
 const WALL_PX = 4;
 
+const JAMB_IN = 4;
+const WINDOW_FACE_IN = 2.5;
+const STEP_DEPTH_IN = 12;
+const ARC_STEPS = 16;
+
+const LABEL_GAP_PX = 10;
+const LABEL_HEIGHT_PX = 20;
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Moves the text baseline so the glyphs are vertically centred on the anchor point.
+ */
+const LABEL_BASELINE_PX = 6;
+
+const GUIDE_OFFSET_PX = 24;
+const CORNER_RADIUS_PX = 10;
+
+const PIN_RADIUS_PX = 14;
+const PIN_OFFSET_PX = 24;
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * An empty layout frames a 20' square around the origin, so the first sketch taps have room.
+ */
+const EMPTY_FRAME = { minX: -feet(10), minY: -feet(10), maxX: feet(10), maxY: feet(10) };
+
 /**
  * ---------------------------------------------------------------------------------------------------
  */
-interface Props {
+interface LayoutCanvasProps {
   layout: Layout | null;
   /** Id of the wall or feature to highlight. */
   selectedId?: string | null;
@@ -62,10 +90,8 @@ interface Props {
   /** The distance Dana is about to measure, drawn as a dimension line from the yellow corner. */
   guide?: Guide | null;
   /** Open-comment badges (world µm) so both roles can see where questions are. */
-  pins?: { key: string; at: Point; count: number; inward: Point }[];
+  pins?: Pin[];
 }
-
-const EMPTY_FRAME = { minX: -feet(10), minY: -feet(10), maxX: feet(10), maxY: feet(10) };
 
 /**
  * ---------------------------------------------------------------------------------------------------
@@ -73,7 +99,7 @@ const EMPTY_FRAME = { minX: -feet(10), minY: -feet(10), maxX: feet(10), maxY: fe
  * (pan/zoom run on the UI thread, no React re-render per frame); line widths and labels
  * stay a constant size on screen so they read at any zoom.
  */
-export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide, pins }: Props) {
+export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide, pins }: LayoutCanvasProps) {
   const highlighted = (id: string) => id === selectedId || !!flashIds?.has(id);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const scale = useSharedValue(1);
@@ -90,14 +116,17 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
 
   const fit = useCallback(() => {
     if (!size.width) return;
-    const w = Math.max((box.maxX - box.minX) / UM_PER_INCH, 12);
-    const h = Math.max((box.maxY - box.minY) / UM_PER_INCH, 12);
-    const s = Math.min((size.width - 2 * FIT_PADDING_PX) / w, (size.height - 2 * FIT_PADDING_PX) / h);
-    const cx = (box.minX + box.maxX) / 2 / UM_PER_INCH;
-    const cy = (box.minY + box.maxY) / 2 / UM_PER_INCH;
-    scale.set(Math.min(MAX_SCALE, Math.max(MIN_SCALE, s)));
-    tx.set(size.width / 2 - cx * scale.get());
-    ty.set(size.height / 2 + cy * scale.get());
+    const widthIn = Math.max((box.maxX - box.minX) / UM_PER_INCH, MIN_FIT_SPAN_IN);
+    const heightIn = Math.max((box.maxY - box.minY) / UM_PER_INCH, MIN_FIT_SPAN_IN);
+    const fitScale = Math.min(
+      (size.width - 2 * FIT_PADDING_PX) / widthIn,
+      (size.height - 2 * FIT_PADDING_PX) / heightIn,
+    );
+    const centreX = (box.minX + box.maxX) / 2 / UM_PER_INCH;
+    const centreY = (box.minY + box.maxY) / 2 / UM_PER_INCH;
+    scale.set(Math.min(MAX_SCALE, Math.max(MIN_SCALE, fitScale)));
+    tx.set(size.width / 2 - centreX * scale.get());
+    ty.set(size.height / 2 + centreY * scale.get());
   }, [box, size, scale, tx, ty]);
 
   // Keep the whole layout in view as it grows, until the user pans or zooms themselves.
@@ -109,21 +138,21 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
     onActivate: () => {
       userMoved.set(true);
     },
-    onUpdate: (e) => {
-      tx.set(tx.get() + e.changeX);
-      ty.set(ty.get() + e.changeY);
+    onUpdate: (event) => {
+      tx.set(tx.get() + event.changeX);
+      ty.set(ty.get() + event.changeY);
     },
   });
   const pinch = usePinchGesture({
     onActivate: () => {
       userMoved.set(true);
     },
-    onUpdate: (e) => {
-      const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale.get() * e.scaleChange));
-      const k = next / scale.get();
+    onUpdate: (event) => {
+      const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale.get() * event.scaleChange));
+      const ratio = next / scale.get();
       // Zoom about the fingers, not the corner of the screen.
-      tx.set(e.focalX - (e.focalX - tx.get()) * k);
-      ty.set(e.focalY - (e.focalY - ty.get()) * k);
+      tx.set(event.focalX - (event.focalX - tx.get()) * ratio);
+      ty.set(event.focalY - (event.focalY - ty.get()) * ratio);
       scale.set(next);
     },
   });
@@ -137,10 +166,10 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
   });
   const singleTap = useTapGesture({
     runOnJS: true,
-    onActivate: (e) => {
+    onActivate: (event) => {
       // Screen → world: undo the translate, the scale and the y flip, then inches → µm.
-      const x = ((e.x - tx.get()) / scale.get()) * UM_PER_INCH;
-      const y = ((ty.get() - e.y) / scale.get()) * UM_PER_INCH;
+      const x = ((event.x - tx.get()) / scale.get()) * UM_PER_INCH;
+      const y = ((ty.get() - event.y) / scale.get()) * UM_PER_INCH;
       onTap?.({ x, y }, UM_PER_INCH / scale.get());
     },
   });
@@ -159,8 +188,8 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
   const dotRadius = useDerivedValue(() => 9 / scale.get());
   const closeRingRadius = useDerivedValue(() => 22 / scale.get());
 
-  const onLayout = (e: LayoutChangeEvent) =>
-    setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
+  const onLayout = (event: LayoutChangeEvent) =>
+    setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height });
 
   return (
     <View style={styles.root} onLayout={onLayout}>
@@ -190,38 +219,47 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
           {scene && (
             <>
               <Group transform={transform}>
-                {scene.walls.map((w) => (
-                  <Group key={w.id}>
-                    {highlighted(w.id) && (
-                      <Line p1={w.a} p2={w.b} color={color.active} strokeWidth={highlightWidth} strokeCap="round" />
+                {scene.walls.map((wall) => (
+                  <Group key={wall.id}>
+                    {highlighted(wall.id) && (
+                      <Line
+                        p1={wall.a}
+                        p2={wall.b}
+                        color={color.active}
+                        strokeWidth={highlightWidth}
+                        strokeCap="round"
+                      />
                     )}
                     <Line
-                      p1={w.a}
-                      p2={w.b}
-                      color={w.measured ? color.ink : color.muted}
+                      p1={wall.a}
+                      p2={wall.b}
+                      color={wall.measured ? color.ink : color.muted}
                       strokeWidth={wallWidth}
                       strokeCap="round"
                     >
-                      {!w.measured && <DashPathEffect intervals={[8, 6]} />}
+                      {!wall.measured && <DashPathEffect intervals={[8, 6]} />}
                     </Line>
                   </Group>
                 ))}
-                {scene.features.map((f) => (
+                {scene.features.map((mark) => (
                   <FeatureShape
-                    key={f.id}
-                    f={f}
-                    selected={highlighted(f.id)}
+                    key={mark.id}
+                    mark={mark}
+                    selected={highlighted(mark.id)}
                     widths={{ thin: thinWidth, gap: gapWidth, highlight: highlightWidth }}
                   />
                 ))}
               </Group>
               {guide && <GuideShape guide={guide} scale={scale} tx={tx} ty={ty} />}
-              {font && pins?.map((p) => <PinBadge key={p.key} pin={p} font={font} scale={scale} tx={tx} ty={ty} />)}
+              {font &&
+                pins?.map((pin) => <PinBadge key={pin.key} pin={pin} font={font} scale={scale} tx={tx} ty={ty} />)}
               {font &&
                 scene.labels
                   // The guide takes the space outside its wall; that wall's length is in the panel.
-                  .filter((l) => l.key !== guide?.wallId)
-                  .map((l) => <WallLabel key={l.key} label={l} font={font} scale={scale} tx={tx} ty={ty} />)}
+                  .filter((label) => label.key !== guide?.wallId)
+                  .map((label) => (
+                    <WallLabel key={label.key} label={label} font={font} scale={scale} tx={tx} ty={ty} />
+                  ))}
             </>
           )}
         </Canvas>
@@ -243,61 +281,77 @@ interface Widths {
  * ---------------------------------------------------------------------------------------------------
  * Plan symbols: a gap in the wall, plus a door leaf, a window pane line, or step treads.
  */
-function FeatureShape({ f, selected, widths }: { f: FeatureMark; selected: boolean; widths: Widths }) {
-  if (f.kind === 'post') {
+function FeatureShape({ mark, selected, widths }: { mark: FeatureMark; selected: boolean; widths: Widths }) {
+  if (mark.kind === 'post') {
     // Structural post: a filled square, the standard plan symbol.
-    const half = f.size / 2;
+    const half = mark.size / 2;
     return (
       <Group>
         {selected && (
-          <Rect x={f.a.x - half - 3} y={f.a.y - half - 3} width={f.size + 6} height={f.size + 6} color={color.active} />
+          <Rect
+            x={mark.a.x - half - 3}
+            y={mark.a.y - half - 3}
+            width={mark.size + 6}
+            height={mark.size + 6}
+            color={color.active}
+          />
         )}
-        <Rect x={f.a.x - half} y={f.a.y - half} width={f.size} height={f.size} color={color.ink} />
+        <Rect x={mark.a.x - half} y={mark.a.y - half} width={mark.size} height={mark.size} color={color.ink} />
       </Group>
     );
   }
 
-  const len = Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y) || 1;
-  const along = { x: (f.b.x - f.a.x) / len, y: (f.b.y - f.a.y) / len };
-  const n = f.inward;
-  const at = (p: Point, d: Point, k: number): Point => ({ x: p.x + d.x * k, y: p.y + d.y * k });
+  const width = Math.hypot(mark.b.x - mark.a.x, mark.b.y - mark.a.y) || 1;
+  const along = { x: (mark.b.x - mark.a.x) / width, y: (mark.b.y - mark.a.y) / width };
+  const inward = mark.inward;
+  const offsetPoint = (from: Point, direction: Point, distance: number): Point => ({
+    x: from.x + direction.x * distance,
+    y: from.y + direction.y * distance,
+  });
   const ink = { color: color.ink, strokeWidth: widths.thin } as const;
   // Jambs: short ticks across the wall at both edges of the opening.
   const jambs = (
     <>
-      <Line p1={at(f.a, n, -JAMB_IN)} p2={at(f.a, n, JAMB_IN)} {...ink} />
-      <Line p1={at(f.b, n, -JAMB_IN)} p2={at(f.b, n, JAMB_IN)} {...ink} />
+      <Line p1={offsetPoint(mark.a, inward, -JAMB_IN)} p2={offsetPoint(mark.a, inward, JAMB_IN)} {...ink} />
+      <Line p1={offsetPoint(mark.b, inward, -JAMB_IN)} p2={offsetPoint(mark.b, inward, JAMB_IN)} {...ink} />
     </>
   );
 
   return (
     <Group>
-      {selected && <Line p1={f.a} p2={f.b} color={color.active} strokeWidth={widths.highlight} strokeCap="round" />}
-      <Line p1={f.a} p2={f.b} color={color.paper} strokeWidth={widths.gap} />
-      {f.kind === 'door' && (
+      {selected && (
+        <Line p1={mark.a} p2={mark.b} color={color.active} strokeWidth={widths.highlight} strokeCap="round" />
+      )}
+      <Line p1={mark.a} p2={mark.b} color={color.paper} strokeWidth={widths.gap} />
+      {mark.kind === 'door' && (
         <>
           {jambs}
           {/* Leaf drawn open at 90° from the hinge, plus its swing back to the other jamb. */}
-          <Line p1={f.a} p2={at(f.a, n, len)} {...ink} />
-          <Path path={swingArc(f.a, n, along, len)} style="stroke" {...ink} />
+          <Line p1={mark.a} p2={offsetPoint(mark.a, inward, width)} {...ink} />
+          <Path path={swingArc(mark.a, inward, along, width)} style="stroke" {...ink} />
         </>
       )}
-      {f.kind === 'window' && (
+      {mark.kind === 'window' && (
         <>
           {jambs}
           {/* Both wall faces and the glass. */}
-          {[-WINDOW_FACE_IN, 0, WINDOW_FACE_IN].map((k) => (
-            <Line key={k} p1={at(f.a, n, k)} p2={at(f.b, n, k)} {...ink} />
+          {[-WINDOW_FACE_IN, 0, WINDOW_FACE_IN].map((face) => (
+            <Line key={face} p1={offsetPoint(mark.a, inward, face)} p2={offsetPoint(mark.b, inward, face)} {...ink} />
           ))}
         </>
       )}
-      {f.kind === 'opening' && jambs}
-      {f.kind === 'step' && (
+      {mark.kind === 'opening' && jambs}
+      {mark.kind === 'step' && (
         <>
           {/* A landing off the wall (outside) with treads parallel to it. */}
-          <Path path={stepOutline(f.a, f.b, n)} style="stroke" {...ink} />
-          {[1 / 3, 2 / 3].map((k) => (
-            <Line key={k} p1={at(f.a, n, -STEP_DEPTH_IN * k)} p2={at(f.b, n, -STEP_DEPTH_IN * k)} {...ink} />
+          <Path path={stepOutline(mark.a, mark.b, inward)} style="stroke" {...ink} />
+          {[1 / 3, 2 / 3].map((fraction) => (
+            <Line
+              key={fraction}
+              p1={offsetPoint(mark.a, inward, -STEP_DEPTH_IN * fraction)}
+              p2={offsetPoint(mark.b, inward, -STEP_DEPTH_IN * fraction)}
+              {...ink}
+            />
           ))}
         </>
       )}
@@ -305,24 +359,20 @@ function FeatureShape({ f, selected, widths }: { f: FeatureMark; selected: boole
   );
 }
 
-const JAMB_IN = 4;
-const WINDOW_FACE_IN = 2.5;
-const STEP_DEPTH_IN = 12;
-
 /**
  * ---------------------------------------------------------------------------------------------------
  * Quarter circle from the open leaf's tip to the closing jamb, centred on the hinge.
  */
 function swingArc(hinge: Point, inward: Point, along: Point, radius: number) {
-  const b = Skia.PathBuilder.Make();
-  for (let i = 0; i <= 16; i++) {
-    const t = (i / 16) * (Math.PI / 2);
-    const x = hinge.x + (Math.cos(t) * inward.x + Math.sin(t) * along.x) * radius;
-    const y = hinge.y + (Math.cos(t) * inward.y + Math.sin(t) * along.y) * radius;
-    if (i === 0) b.moveTo(x, y);
-    else b.lineTo(x, y);
+  const builder = Skia.PathBuilder.Make();
+  for (let i = 0; i <= ARC_STEPS; i++) {
+    const angle = (i / ARC_STEPS) * (Math.PI / 2);
+    const x = hinge.x + (Math.cos(angle) * inward.x + Math.sin(angle) * along.x) * radius;
+    const y = hinge.y + (Math.cos(angle) * inward.y + Math.sin(angle) * along.y) * radius;
+    if (i === 0) builder.moveTo(x, y);
+    else builder.lineTo(x, y);
   }
-  return b.build();
+  return builder.build();
 }
 
 /**
@@ -337,14 +387,6 @@ function stepOutline(a: Point, b: Point, inward: Point) {
     .lineTo(b.x, b.y)
     .build();
 }
-
-const LABEL_GAP_PX = 10;
-const LABEL_HEIGHT_PX = 20;
-/**
- * ---------------------------------------------------------------------------------------------------
- * Moves the text baseline so the glyphs are vertically centred on the anchor point.
- */
-const LABEL_BASELINE_PX = 6;
 
 /**
  * ---------------------------------------------------------------------------------------------------
@@ -379,9 +421,6 @@ function WallLabel({
     </Group>
   );
 }
-
-const GUIDE_OFFSET_PX = 24;
-const CORNER_RADIUS_PX = 10;
 
 /**
  * ---------------------------------------------------------------------------------------------------
@@ -447,9 +486,6 @@ function GuideShape({
   );
 }
 
-const PIN_RADIUS_PX = 14;
-const PIN_OFFSET_PX = 24;
-
 /**
  * ---------------------------------------------------------------------------------------------------
  * An open-comment badge with its count, placed on the inside of its wall or feature: labels and
@@ -462,7 +498,7 @@ function PinBadge({
   tx,
   ty,
 }: {
-  pin: { at: Point; count: number; inward: Point };
+  pin: Pin;
   font: SkFont;
   scale: SharedValue<number>;
   tx: SharedValue<number>;
