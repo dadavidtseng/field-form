@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * describe.test.ts
+ *
+ * @module mcp/describe.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import { applyOp, feet, type Layout, type LayoutSummary, type Op } from '@field-form/shared';
 import { describeSpace, findSpace, resolveTarget } from './describe';
@@ -37,6 +45,9 @@ const summary = (id: string, name: string): LayoutSummary => ({
   live: false,
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('findSpace', () => {
   const spaces = [summary('a1', 'Kitchen'), summary('b2', 'Back deck'), summary('c3', 'Front deck')];
 
@@ -51,6 +62,9 @@ describe('findSpace', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('describeSpace', () => {
   it('names walls the way add_comment accepts them and separates measured from sketched', () => {
     const d = describeSpace(kitchen());
@@ -69,6 +83,9 @@ describe('describeSpace', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('resolveTarget', () => {
   it('accepts the names get_space prints, ids, or nothing for the whole space', () => {
     const k = kitchen();

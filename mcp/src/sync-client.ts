@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * sync-client.ts
+ *
+ * A minimal sync client for the MCP server: one short-lived WebSocket per request, in the office role.
+ *
+ * @module mcp/sync-client
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { randomUUID } from 'node:crypto';
 import {
   ServerMsg,
@@ -44,6 +54,7 @@ interface Connection {
 }
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * Claude's view of Field Form: an ordinary sync client in the **office** role, so the server's
  * rules apply unchanged. It can read everything and comment, and can never change geometry or
  * measurements, whatever it is asked to do.
@@ -53,6 +64,7 @@ export class FieldFormClient {
 
   constructor(private readonly url: string) {}
 
+  /** Returns every space on the server, most recently edited first. */
   async listSpaces(): Promise<LayoutSummary[]> {
     const connection = await openConnection(this.url);
     try {
@@ -64,7 +76,7 @@ export class FieldFormClient {
     }
   }
 
-  /** The space as it is now: every commit replayed through the same reducer the apps use. */
+  /** Returns the space as it is now: every commit replayed through the same reducer the apps use. */
   async loadSpace(layoutId: string): Promise<LayoutDoc> {
     const connection = await this.openLayout(layoutId);
     try {
@@ -78,7 +90,7 @@ export class FieldFormClient {
     }
   }
 
-  /** Send one edit and wait for the server's verdict: committed, or rejected with a reason. */
+  /** Sends one edit and waits for the server's verdict: committed, or rejected with a reason. */
   async submit(layoutId: string, op: Op): Promise<SubmitResult> {
     const connection = await this.openLayout(layoutId);
     try {

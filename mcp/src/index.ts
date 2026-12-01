@@ -1,3 +1,17 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * index.ts
+ *
+ * Field Form for Claude, over stdio. Read-heavy by design: Claude joins as one more office device, so
+ * it can read every space and leave comments for the crew, and the sync server refuses anything else
+ * (geometry, measurements, renames, deletes) exactly as it does for Marcus.
+ *
+ * stdout carries the protocol: log to stderr only.
+ *
+ * @module mcp/index
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
@@ -22,7 +36,10 @@ const textResult = (value: unknown) => ({
  */
 const errorResult = (message: string) => ({ ...textResult(message), isError: true });
 
-/** Run a tool body, turning thrown errors into a tool error Claude can read and act on. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Runs a tool body, turning thrown errors into a tool error Claude can read and act on.
+ */
 const guarded =
   <A>(body: (args: A) => Promise<ReturnType<typeof textResult>>) =>
   async (args: A) => {
@@ -33,6 +50,12 @@ const guarded =
     }
   };
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Finds a space by id or name and loads its current content.
+ *
+ * @throws If no single space matches, or the space has nothing in it yet.
+ */
 async function openSpace(space: string) {
   const summary = findSpace(await client.listSpaces(), space);
   const layout = await client.loadSpace(summary.id);

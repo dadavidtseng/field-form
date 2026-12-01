@@ -1,3 +1,14 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * describe.ts
+ *
+ * Pure functions that turn a space into what Claude reads, and Claude's words back into ids. Kept
+ * free of I/O so they are unit-tested without a server.
+ *
+ * @module mcp/describe
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   featureNames,
   formatArea,
@@ -44,7 +55,10 @@ export function findSpace(spaces: LayoutSummary[], query: string): LayoutSummary
   throw new Error(`"${query}" matches ${byName.length} spaces: ${byName.map((s) => `"${s.name}"`).join(', ')}.`);
 }
 
-/** Everything an estimator needs about one space, in plain values Claude can reason about. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Describes everything an estimator needs about one space, in plain values Claude can reason about.
+ */
 export function describeSpace(layout: Layout, system: UnitSystem = 'imperial') {
   const slots = measureSlots(layout);
   const names = featureNames(layout);
@@ -115,8 +129,12 @@ export function describeSpace(layout: Layout, system: UnitSystem = 'imperial') {
 }
 
 /**
- * What a comment should be pinned to, from an id or a name Claude read in get_space
- * ("Wall 2", "Door 1", "Last wall"). Omitted means the whole space.
+ * ---------------------------------------------------------------------------------------------------
+ * Resolves what a comment should be pinned to, from an id or a name Claude read in get_space
+ * ("Wall 2", "Door 1", "Last wall").
+ *
+ * @param target - The id or name; omit it (or say "space") for the whole space.
+ * @throws If no wall or feature has that id or name.
  */
 export function resolveTarget(layout: Layout, target: string | undefined): CommentTarget {
   if (!target || /^(space|whole space|this space)$/i.test(target.trim())) return null;
