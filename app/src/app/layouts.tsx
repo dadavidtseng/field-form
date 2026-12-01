@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * layouts.tsx
+ *
+ * The list of spaces, for both roles.
+ *
+ * @module app/app/layouts
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import type { Role } from '@field-form/shared';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -7,21 +17,17 @@ import { useFollowField, useFollowStore } from '../state/follow';
 import { useLayoutIndex, type LayoutRow } from '../sync/useLayoutIndex';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { UnitToggle } from '../ui/UnitToggle';
-import { TOUCH, color } from '../ui/theme';
+import { TOUCH_TARGET, COLOR } from '../ui/theme';
 
-function ago(ts: number): string {
-  const min = Math.round((Date.now() - ts) / 60_000);
-  if (min < 1) return 'just now';
-  if (min < 60) return `${min} min ago`;
-  return new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
-
-/** Both roles start here: every layout, newest first, with the one Dana has open marked live. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Both roles start here: every layout, newest first, with the one Dana has open marked live.
+ */
 export default function LayoutList() {
   const { role } = useLocalSearchParams<{ role: Role }>();
   const { layouts, rows } = useLayoutIndex(role);
-  const follow = useFollowStore((s) => s.follow);
-  const setFollow = useFollowStore((s) => s.setFollow);
+  const follow = useFollowStore((state) => state.follow);
+  const setFollow = useFollowStore((state) => state.setFollow);
   useFollowField(role === 'office' ? layouts : [], null);
 
   const open = (id: string) =>
@@ -61,20 +67,24 @@ export default function LayoutList() {
       )}
       <FlatList
         data={rows}
-        keyExtractor={(l) => l.id}
+        keyExtractor={(layout) => layout.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <Text style={styles.empty}>
             {role === 'field' ? 'No spaces yet. Tap + New space to start.' : 'No spaces yet. They appear here live.'}
           </Text>
         }
-        renderItem={({ item }) => <Row item={item} onPress={() => open(item.id)} />}
+        renderItem={({ item }) => <SpaceRow item={item} onPress={() => open(item.id)} />}
       />
     </SafeAreaView>
   );
 }
 
-function Row({ item, onPress }: { item: LayoutRow; onPress: () => void }) {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One space in the list: its name, size, last edit and live or unsynced marks.
+ */
+function SpaceRow({ item, onPress }: { item: LayoutRow; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -89,7 +99,7 @@ function Row({ item, onPress }: { item: LayoutRow; onPress: () => void }) {
           {item.walls === 0
             ? 'not drawn yet'
             : `${item.closed ? 'closed shape' : 'open line'} · ${item.walls} wall${item.walls === 1 ? '' : 's'}`}{' '}
-          · {ago(item.updatedAt)}
+          · {formatAge(item.updatedAt)}
         </Text>
       </View>
       {item.live && <Text style={styles.live}>● live</Text>}
@@ -98,37 +108,48 @@ function Row({ item, onPress }: { item: LayoutRow; onPress: () => void }) {
   );
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Formats how long ago something happened: "just now", "5 min ago", or a date and time.
+ */
+function formatAge(timestamp: number): string {
+  const minutes = Math.round((Date.now() - timestamp) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  return new Date(timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.paper },
+  root: { flex: 1, backgroundColor: COLOR.paper },
   follow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  followText: { fontSize: 18, fontWeight: '700', color: color.ink },
+  followText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
   newRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, padding: 16 },
   newButton: {
-    minHeight: TOUCH,
+    minHeight: TOUCH_TARGET,
     minWidth: 120,
     flexGrow: 1,
     borderRadius: 12,
-    backgroundColor: color.ink,
+    backgroundColor: COLOR.ink,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  newText: { color: color.paper, fontSize: 22, fontWeight: '800' },
+  newText: { color: COLOR.paper, fontSize: 22, fontWeight: '800' },
   pressed: { opacity: 0.7 },
   list: { padding: 16, gap: 12 },
-  empty: { fontSize: 20, color: color.muted, textAlign: 'center', marginTop: 40 },
+  empty: { fontSize: 20, color: COLOR.muted, textAlign: 'center', marginTop: 40 },
   row: {
-    minHeight: TOUCH + 16,
+    minHeight: TOUCH_TARGET + 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 16,
     borderWidth: 2,
-    borderColor: color.line,
+    borderColor: COLOR.line,
     borderRadius: 12,
   },
   rowMain: { flex: 1 },
-  rowName: { fontSize: 22, fontWeight: '800', color: color.ink },
-  rowMeta: { fontSize: 16, color: color.muted, marginTop: 4 },
-  live: { fontSize: 18, fontWeight: '800', color: color.ok },
-  unsynced: { fontSize: 16, fontWeight: '800', color: color.warn },
+  rowName: { fontSize: 22, fontWeight: '800', color: COLOR.ink },
+  rowMeta: { fontSize: 16, color: COLOR.muted, marginTop: 4 },
+  live: { fontSize: 18, fontWeight: '800', color: COLOR.ok },
+  unsynced: { fontSize: 16, fontWeight: '800', color: COLOR.warn },
 });

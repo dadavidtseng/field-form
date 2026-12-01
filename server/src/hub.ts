@@ -1,3 +1,15 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * hub.ts
+ *
+ * Transport-independent sync logic: validates, orders, persists and broadcasts edits, and keeps every
+ * list screen up to date. The WebSocket layer only moves strings in and out, so every rule is
+ * testable without sockets.
+ *
+ * @module server/hub
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   ClientMsg,
   OpError,
@@ -12,9 +24,34 @@ import {
 } from '@field-form/shared';
 import type { CommitStore, StoredCommit } from './store';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Sends one message to one connected client.
+ */
 type Send = (msg: ServerMsg) => void;
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Writes one line to the server log.
+ */
 type Log = (line: string) => void;
 
+type HelloMsg = Extract<ClientMsg, { type: 'hello' }>;
+type SubmitMsg = Extract<ClientMsg, { type: 'submit' }>;
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One client's side of the hub: feed it raw messages, and close it when the socket closes.
+ */
+export interface Connection {
+  receive(raw: string): void;
+  close(): void;
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A client that has opened one layout with `hello`.
+ */
 interface Subscriber {
   layoutId: string;
   clientId: string;
@@ -22,23 +59,24 @@ interface Subscriber {
   send: Send;
 }
 
-interface LayoutCache {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The server's current view of one layout, kept in memory between commits.
+ */
+interface LayoutState {
   doc: LayoutDoc;
   seq: number;
   updatedAt: number;
 }
 
-const toWire = (c: StoredCommit): Commit => ({ type: 'commit', ...c });
-
 /**
- * Transport-independent sync logic: validates, orders, persists and broadcasts edits,
- * and keeps every list screen up to date. The WebSocket layer only moves strings in
- * and out, so every rule is testable without sockets.
+ * ---------------------------------------------------------------------------------------------------
+ * Validates, orders, persists and broadcasts edits for every layout.
  */
 export class Hub {
   private readonly subscribers = new Set<Subscriber>();
   private readonly indexWatchers = new Set<Send>();
-  private readonly cache = new Map<string, LayoutCache>();
+  private readonly layoutStates = new Map<string, LayoutState>();
 
   constructor(
     private readonly store: CommitStore,
@@ -46,8 +84,9 @@ export class Hub {
     private readonly now: () => number = Date.now,
   ) {}
 
-  connect(send: Send): { receive(raw: string): void; close(): void } {
-    let sub: Subscriber | null = null;
+  /** Registers a new client connection; `send` delivers this hub's messages to it. */
+  connect(send: Send): Connection {
+    let subscriber: Subscriber | null = null;
 
     const reject = (opId: string, code: RejectCode, message: string) => {
       this.log(`reject ${code} op=${opId}: ${message}`);
@@ -55,11 +94,68 @@ export class Hub {
     };
 
     const unsubscribe = () => {
-      if (!sub) return;
-      this.subscribers.delete(sub);
-      if (sub.role === 'field') this.broadcastIndex(); // "live" may have changed
-      this.broadcastPresence(sub.layoutId);
-      sub = null;
+      if (!subscriber) return;
+      this.subscribers.delete(subscriber);
+      if (subscriber.role === 'field') this.broadcastIndex(); // "live" may have changed
+      this.broadcastPresence(subscriber.layoutId);
+      subscriber = null;
+    };
+
+    const watchIndex = () => {
+      this.indexWatchers.add(send);
+      send(this.buildIndex());
+    };
+
+    const hello = (msg: HelloMsg) => {
+      unsubscribe();
+      subscriber = { layoutId: msg.layoutId, clientId: msg.clientId, role: msg.role, send };
+      this.subscribers.add(subscriber);
+
+      // Replay, never snapshot: a lost ack comes back as an ordinary commit.
+      const missed = this.store.since(msg.layoutId, msg.lastSeq);
+      for (const commit of missed) send(toWire(commit));
+      send({ type: 'ready', layoutId: msg.layoutId, headSeq: this.layoutState(msg.layoutId).seq });
+      if (msg.role === 'field') this.broadcastIndex();
+      this.broadcastPresence(msg.layoutId);
+      this.log(`hello ${msg.role} ${msg.clientId} layout=${msg.layoutId} replayed=${missed.length}`);
+    };
+
+    const submit = (msg: SubmitMsg) => {
+      if (!subscriber) return reject(msg.opId, 'invalid', 'Send hello before submitting');
+
+      // Idempotency: a known opId returns its original commit and is never applied twice.
+      const known = this.store.byOpId(msg.opId);
+      if (known) return send(toWire(known));
+
+      // Layer 2: permission.
+      if (!canSend(subscriber.role, msg.op)) {
+        return reject(msg.opId, 'forbidden', `The ${subscriber.role} role cannot send ${msg.op.t}`);
+      }
+
+      // Layer 3: domain preconditions, then commit.
+      const state = this.layoutState(subscriber.layoutId);
+      let doc: LayoutDoc;
+      try {
+        doc = applyOp(state.doc, msg.op);
+      } catch (error) {
+        if (error instanceof OpError) return reject(msg.opId, 'conflict', error.message);
+        throw error;
+      }
+      const commit: StoredCommit = {
+        layoutId: subscriber.layoutId,
+        seq: state.seq + 1,
+        opId: msg.opId,
+        clientId: subscriber.clientId,
+        op: msg.op,
+        at: this.now(),
+      };
+      this.store.append(commit); // persisted before anyone is told
+      state.doc = doc;
+      state.seq = commit.seq;
+      state.updatedAt = commit.at;
+      const wire = toWire(commit);
+      for (const other of this.subscribers) if (other.layoutId === commit.layoutId) other.send(wire);
+      this.broadcastIndex();
     };
 
     return {
@@ -80,63 +176,16 @@ export class Hub {
           else this.log('ignored malformed message without opId');
           return;
         }
+
         const msg = parsed.data;
-
-        if (msg.type === 'watchIndex') {
-          this.indexWatchers.add(send);
-          send(this.index());
-          return;
+        switch (msg.type) {
+          case 'watchIndex':
+            return watchIndex();
+          case 'hello':
+            return hello(msg);
+          case 'submit':
+            return submit(msg);
         }
-
-        if (msg.type === 'hello') {
-          unsubscribe();
-          sub = { layoutId: msg.layoutId, clientId: msg.clientId, role: msg.role, send };
-          this.subscribers.add(sub);
-          // Replay, never snapshot: a lost ack comes back as an ordinary commit.
-          const missed = this.store.since(msg.layoutId, msg.lastSeq);
-          for (const c of missed) send(toWire(c));
-          send({ type: 'ready', layoutId: msg.layoutId, headSeq: this.layout(msg.layoutId).seq });
-          if (msg.role === 'field') this.broadcastIndex();
-          this.broadcastPresence(msg.layoutId);
-          this.log(`hello ${msg.role} ${msg.clientId} layout=${msg.layoutId} replayed=${missed.length}`);
-          return;
-        }
-
-        if (!sub) return reject(msg.opId, 'invalid', 'Send hello before submitting');
-
-        // Idempotency: a known opId returns its original commit and is never applied twice.
-        const known = this.store.byOpId(msg.opId);
-        if (known) return send(toWire(known));
-
-        // Layer 2: permission.
-        if (!canSend(sub.role, msg.op)) {
-          return reject(msg.opId, 'forbidden', `The ${sub.role} role cannot send ${msg.op.t}`);
-        }
-
-        // Layer 3: domain preconditions, then commit.
-        const layout = this.layout(sub.layoutId);
-        let doc: LayoutDoc;
-        try {
-          doc = applyOp(layout.doc, msg.op);
-        } catch (e) {
-          if (e instanceof OpError) return reject(msg.opId, 'conflict', e.message);
-          throw e;
-        }
-        const commit: StoredCommit = {
-          layoutId: sub.layoutId,
-          seq: layout.seq + 1,
-          opId: msg.opId,
-          clientId: sub.clientId,
-          op: msg.op,
-          at: this.now(),
-        };
-        this.store.append(commit); // persisted before anyone is told
-        layout.doc = doc;
-        layout.seq = commit.seq;
-        layout.updatedAt = commit.at;
-        const wire = toWire(commit);
-        for (const s of this.subscribers) if (s.layoutId === commit.layoutId) s.send(wire);
-        this.broadcastIndex();
       },
       close: () => {
         this.indexWatchers.delete(send);
@@ -145,11 +194,11 @@ export class Hub {
     };
   }
 
-  /** Every created layout, most recently edited first. */
-  private index(): ServerMsg {
+  /** Lists every created layout that is not archived, most recently edited first. */
+  private buildIndex(): ServerMsg {
     const layouts: LayoutSummary[] = [];
     for (const id of this.store.layoutIds()) {
-      const { doc, updatedAt } = this.layout(id);
+      const { doc, updatedAt } = this.layoutState(id);
       if (!doc || doc.archived) continue; // deleted layouts leave every list
       const live = [...this.subscribers].some((s) => s.layoutId === id && s.role === 'field');
       layouts.push({
@@ -168,38 +217,47 @@ export class Hub {
   }
 
   /**
-   * Tell everyone on a space how many field and office devices have it open (any number of each).
+   * Tells everyone on a space how many field and office devices have it open (any number of each).
    * Counted by client id, so one device with two connections still counts once.
    */
   private broadcastPresence(layoutId: string): void {
-    const here = [...this.subscribers].filter((s) => s.layoutId === layoutId);
+    const onLayout = [...this.subscribers].filter((s) => s.layoutId === layoutId);
     const msg: ServerMsg = {
       type: 'presence',
       layoutId,
-      field: new Set(here.filter((s) => s.role === 'field').map((s) => s.clientId)).size,
-      office: new Set(here.filter((s) => s.role === 'office').map((s) => s.clientId)).size,
+      field: new Set(onLayout.filter((s) => s.role === 'field').map((s) => s.clientId)).size,
+      office: new Set(onLayout.filter((s) => s.role === 'office').map((s) => s.clientId)).size,
     };
-    for (const s of here) s.send(msg);
+    for (const s of onLayout) s.send(msg);
   }
 
+  /** Sends the current layout list to every client watching it. */
   private broadcastIndex(): void {
     if (this.indexWatchers.size === 0) return;
-    const msg = this.index();
+    const msg = this.buildIndex();
     for (const send of this.indexWatchers) send(msg);
   }
 
-  /** Current server-side document for a layout, rebuilt from the log on first use. */
-  private layout(layoutId: string): LayoutCache {
-    let entry = this.cache.get(layoutId);
-    if (!entry) {
-      entry = { doc: null, seq: 0, updatedAt: 0 };
-      for (const c of this.store.since(layoutId, 0)) {
-        entry.doc = applyOp(entry.doc, c.op);
-        entry.seq = c.seq;
-        entry.updatedAt = c.at;
+  /** Returns the current server-side state of a layout, rebuilt from the log on first use. */
+  private layoutState(layoutId: string): LayoutState {
+    let state = this.layoutStates.get(layoutId);
+    if (!state) {
+      state = { doc: null, seq: 0, updatedAt: 0 };
+      for (const commit of this.store.since(layoutId, 0)) {
+        state.doc = applyOp(state.doc, commit.op);
+        state.seq = commit.seq;
+        state.updatedAt = commit.at;
       }
-      this.cache.set(layoutId, entry);
+      this.layoutStates.set(layoutId, state);
     }
-    return entry;
+    return state;
   }
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Wraps a stored commit in its wire envelope.
+ */
+function toWire(commit: StoredCommit): Commit {
+  return { type: 'commit', ...commit };
 }

@@ -1,23 +1,35 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * LayoutMenu.tsx
+ *
+ * The sheet for renaming or deleting a space.
+ *
+ * @module app/field/LayoutMenu
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BigButton } from '../ui/BigButton';
-import { TOUCH, color } from '../ui/theme';
+import { TOUCH_TARGET, COLOR } from '../ui/theme';
 
 /**
- * Rename or delete the current space. Rename is occasional, so a text field is acceptable here;
- * delete always asks first, because a wet screen produces ghost taps.
+ * ---------------------------------------------------------------------------------------------------
+ * The space being edited, and what the menu reports back.
  */
-export function LayoutMenu({
-  name,
-  onRename,
-  onDelete,
-  onClose,
-}: {
+interface LayoutMenuProps {
   name: string;
   onRename: (name: string) => void;
   onDelete: () => void;
   onClose: () => void;
-}) {
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Rename or delete the current space. Rename is occasional, so a text field is acceptable here;
+ * delete always asks first, because a wet screen produces ghost taps.
+ */
+export function LayoutMenu({ name, onRename, onDelete, onClose }: LayoutMenuProps) {
   const [draft, setDraft] = useState(name);
   const trimmed = draft.trim();
 
@@ -55,20 +67,20 @@ const styles = StyleSheet.create({
     bottom: 0,
     padding: 16,
     gap: 12,
-    backgroundColor: color.paper,
+    backgroundColor: COLOR.paper,
     borderTopWidth: 3,
-    borderTopColor: color.ink,
+    borderTopColor: COLOR.ink,
   },
-  label: { fontSize: 18, fontWeight: '700', color: color.muted },
+  label: { fontSize: 18, fontWeight: '700', color: COLOR.muted },
   input: {
-    minHeight: TOUCH,
+    minHeight: TOUCH_TARGET,
     borderWidth: 2,
-    borderColor: color.ink,
+    borderColor: COLOR.ink,
     borderRadius: 10,
     paddingHorizontal: 12,
     fontSize: 24,
     fontWeight: '700',
-    color: color.ink,
+    color: COLOR.ink,
   },
-  danger: { borderWidth: 3, borderColor: color.bad, borderRadius: 14 },
+  danger: { borderWidth: 3, borderColor: COLOR.bad, borderRadius: 14 },
 });

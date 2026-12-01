@@ -1,6 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * geometry.test.ts
+ *
+ * @module shared/geometry.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
-  SQ_UM_PER_SQ_FT,
   area,
   bounds,
   closure,
@@ -11,14 +18,17 @@ import {
   postPosition,
   wallFeatureSpan,
 } from './geometry';
-import type { Feature, Layout } from './model';
+import type { Feature, Layout, PostFeature } from './model';
 import { applyOp } from './ops';
 import { snapCorner, wallsFromCorners } from './sketch';
 import { door, room12x10, run, wall } from './test-helpers';
-import { feet, inches } from './units';
+import { SQ_UM_PER_SQ_FT, feet, inches } from './units';
 
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(2); // µm
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('geometry', () => {
   it('rectangle: corners, perimeter, area, zero closure', () => {
     const { outline } = room12x10()!;
@@ -83,7 +93,7 @@ describe('geometry', () => {
 
   it('post offsets are measured from its corner along and out from the wall', () => {
     const doc = room12x10() as Layout;
-    const post: Extract<Feature, { kind: 'post' }> = {
+    const post: PostFeature = {
       id: 'p',
       kind: 'post',
       cornerWallId: 'w2', // corner at (12', 0), w2 heads up
@@ -97,6 +107,9 @@ describe('geometry', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('hit testing and bounds', () => {
   const doc = () => run([{ t: 'feature.add', feature: door('d1', 'w1', feet(4), feet(3)) }], room12x10()) as Layout;
 
@@ -121,6 +134,9 @@ describe('hit testing and bounds', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('sketch snapping', () => {
   it('wobbly taps become a square, closed rectangle', () => {
     const taps = [

@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * comments.test.ts
+ *
+ * @module shared/comments.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import { layoutSummary } from './measure';
 import type { Comment, Layout } from './model';
@@ -17,6 +25,9 @@ const comment = (over: Partial<Comment> = {}): Comment => ({
 });
 const add = (c: Comment): BaseOp => ({ t: 'comment.add', comment: c });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('comments', () => {
   it('add, resolve and both undos restore the layout exactly', () => {
     const doc = room();
@@ -46,6 +57,9 @@ describe('comments', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('who may send what', () => {
   it('office may comment and resolve, but never change geometry', () => {
     expect(canSend('office', add(comment({ by: 'office' })))).toBe(true);

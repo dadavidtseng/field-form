@@ -1,48 +1,50 @@
-import {
-  formatArea,
-  formatLength,
-  layoutSummary,
-  otherSystem,
-  type ClosureLevel,
-  type Layout,
-  type Slot,
-} from '@field-form/shared';
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * InspectPanel.tsx
+ *
+ * The office's side panel: an overview of the space, or one wall or feature in detail.
+ *
+ * @module app/office/InspectPanel
+ * ---------------------------------------------------------------------------------------------------
+ */
+
+import { formatArea, formatLength, layoutSummary, otherSystem, type Layout, type Slot } from '@field-form/shared';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useUnitSystem } from '../state/units';
-import { color } from '../ui/theme';
+import { CLOSURE_COLOR, CLOSURE_TEXT } from '../ui/closure';
+import { COLOR } from '../ui/theme';
 
-const CLOSURE_TEXT: Record<ClosureLevel, string> = { ok: 'closes ✓', warn: 'check a wall', bad: 're-measure' };
-const CLOSURE_COLOR: Record<ClosureLevel, string> = { ok: color.ok, warn: color.warn, bad: color.bad };
-
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The tapped wall or feature: a title and its measurements.
+ */
 export interface Selection {
   title: string;
   slots: Slot[];
 }
 
-const time = (ts?: number) =>
-  ts ? new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';
-
 /**
- * Marcus's read-only inspector. With something selected it shows every measurement in ft-in and
- * mm with where it came from; otherwise the numbers he quotes from and whether they are complete.
+ * ---------------------------------------------------------------------------------------------------
+ * What the inspector shows, and what it reports back.
  */
-export function InspectPanel({
-  layout,
-  selection,
-  activeKey,
-  onPick,
-  onClear,
-  comments,
-}: {
+interface InspectPanelProps {
   layout: Layout;
   selection: Selection | null;
   activeKey: string | null;
   onPick: (key: string) => void;
   onClear: () => void;
+
   /** Comments for the selection, or for the whole space in the overview (Marcus's only write path). */
   comments: ReactNode;
-}) {
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Marcus's read-only inspector. With something selected it shows every measurement in ft-in and
+ * mm with where it came from; otherwise the numbers he quotes from and whether they are complete.
+ */
+export function InspectPanel({ layout, selection, activeKey, onPick, onClear, comments }: InspectPanelProps) {
   const system = useUnitSystem();
   if (selection) {
     return (
@@ -53,31 +55,31 @@ export function InspectPanel({
             <Text style={styles.closeText}>✕</Text>
           </Pressable>
         </View>
-        {selection.slots.map((s) => (
+        {selection.slots.map((slot) => (
           <Pressable
-            key={s.key}
+            key={slot.key}
             accessibilityRole="button"
-            onPress={() => onPick(s.key)}
-            style={[styles.row, s.key === activeKey && styles.rowActive]}
+            onPress={() => onPick(slot.key)}
+            style={[styles.row, slot.key === activeKey && styles.rowActive]}
           >
             <Text style={styles.label}>
-              {s.label.split(' · ')[1] ?? 'length'}
-              {s.optional ? ' (optional)' : ''}
+              {slot.label.split(' · ')[1] ?? 'length'}
+              {slot.optional ? ' (optional)' : ''}
             </Text>
-            {s.value !== null ? (
+            {slot.value !== null ? (
               <>
                 <Text style={styles.value}>
-                  {formatLength(s.value, system, s.detail)}{' '}
-                  <Text style={styles.mm}>· {formatLength(s.value, otherSystem(system), s.detail)}</Text>
+                  {formatLength(slot.value, system, slot.detail)}{' '}
+                  <Text style={styles.mm}>· {formatLength(slot.value, otherSystem(system), slot.detail)}</Text>
                 </Text>
                 <Text style={styles.meta}>
-                  {[s.dim?.source, s.dim?.device, time(s.dim?.capturedAt), s.dim?.capturedBy]
+                  {[slot.dim?.source, slot.dim?.device, formatCaptureTime(slot.dim?.capturedAt), slot.dim?.capturedBy]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
               </>
             ) : (
-              <Text style={styles.missing}>Not measured yet · sketch ~{formatLength(s.estimateUm, system)}</Text>
+              <Text style={styles.missing}>Not measured yet · sketch ~{formatLength(slot.estimateUm, system)}</Text>
             )}
           </Pressable>
         ))}
@@ -86,39 +88,42 @@ export function InspectPanel({
     );
   }
 
-  const sum = layoutSummary(layout);
-  const remaining = sum.total - sum.measured;
+  const summary = layoutSummary(layout);
+  const remaining = summary.total - summary.measured;
   return (
     <ScrollView style={styles.panel} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Overview</Text>
-      <Stat label={sum.areaSqUm === null ? 'Length' : 'Perimeter'} value={formatLength(sum.perimeterUm, system)} />
-      {sum.areaSqUm !== null && <Stat label="Area" value={formatArea(sum.areaSqUm, system)} />}
-      {sum.closure && (
-        <Text style={[styles.closure, { color: CLOSURE_COLOR[sum.closure.level] }]}>
-          Off by {formatLength(Math.abs(sum.closure.errorUm), system)} — {CLOSURE_TEXT[sum.closure.level]}
+      <Stat
+        label={summary.areaSqUm === null ? 'Length' : 'Perimeter'}
+        value={formatLength(summary.perimeterUm, system)}
+      />
+      {summary.areaSqUm !== null && <Stat label="Area" value={formatArea(summary.areaSqUm, system)} />}
+      {summary.closure && (
+        <Text style={[styles.closure, { color: CLOSURE_COLOR[summary.closure.level] }]}>
+          Off by {formatLength(Math.abs(summary.closure.errorUm), system)} — {CLOSURE_TEXT[summary.closure.level]}
         </Text>
       )}
-      <Text style={[styles.progress, sum.readyToQuote ? styles.ready : styles.notReady]}>
-        {sum.total === 0
+      <Text style={[styles.progress, summary.readyToQuote ? styles.ready : styles.notReady]}>
+        {summary.total === 0
           ? 'Nothing to measure yet'
           : remaining
             ? `${remaining} measurement${remaining === 1 ? '' : 's'} still to take`
-            : sum.readyToQuote
-              ? `All ${sum.total} measured · ready to quote`
-              : `All ${sum.total} measured`}
+            : summary.readyToQuote
+              ? `All ${summary.total} measured · ready to quote`
+              : `All ${summary.total} measured`}
       </Text>
       {/* Everything else that blocks a quote, so "not ready" always says why. */}
-      {sum.openComments > 0 && (
+      {summary.openComments > 0 && (
         <Text style={[styles.progress, styles.notReady]}>
-          {sum.openComments} open comment{sum.openComments === 1 ? '' : 's'} to resolve
+          {summary.openComments} open comment{summary.openComments === 1 ? '' : 's'} to resolve
         </Text>
       )}
-      {sum.misfitIds.length > 0 && (
+      {summary.misfitIds.length > 0 && (
         <Text style={[styles.progress, styles.notReady]}>
-          {sum.misfitIds.length} feature{sum.misfitIds.length === 1 ? " doesn't" : "s don't"} fit the wall
+          {summary.misfitIds.length} feature{summary.misfitIds.length === 1 ? " doesn't" : "s don't"} fit the wall
         </Text>
       )}
-      {sum.closure?.level === 'bad' && (
+      {summary.closure?.level === 'bad' && (
         <Text style={[styles.progress, styles.notReady]}>{"Shape doesn't close: re-measure before quoting"}</Text>
       )}
       <Text style={styles.hint}>Tap a wall, door or post to inspect or comment on it.</Text>
@@ -127,6 +132,10 @@ export function InspectPanel({
   );
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One labelled number in the overview.
+ */
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
@@ -136,23 +145,33 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Formats when a value was captured, to the second, or an empty string if unknown.
+ */
+function formatCaptureTime(timestamp?: number): string {
+  return timestamp
+    ? new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+    : '';
+}
+
 const styles = StyleSheet.create({
-  panel: { backgroundColor: color.paper },
+  panel: { backgroundColor: COLOR.paper },
   content: { padding: 16, gap: 10 },
   headerRow: { flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1, fontSize: 22, fontWeight: '800', color: color.ink },
+  title: { flex: 1, fontSize: 22, fontWeight: '800', color: COLOR.ink },
   close: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
-  closeText: { fontSize: 24, fontWeight: '800', color: color.ink },
-  row: { padding: 12, borderWidth: 2, borderColor: color.line, borderRadius: 10, gap: 2 },
-  rowActive: { borderColor: color.active, borderWidth: 3 },
-  label: { fontSize: 16, color: color.muted, fontWeight: '700' },
-  value: { fontSize: 26, fontWeight: '800', color: color.ink },
-  mm: { fontSize: 18, fontWeight: '600', color: color.muted },
-  meta: { fontSize: 14, color: color.muted },
-  missing: { fontSize: 18, color: color.warn, fontWeight: '700' },
+  closeText: { fontSize: 24, fontWeight: '800', color: COLOR.ink },
+  row: { padding: 12, borderWidth: 2, borderColor: COLOR.line, borderRadius: 10, gap: 2 },
+  rowActive: { borderColor: COLOR.active, borderWidth: 3 },
+  label: { fontSize: 16, color: COLOR.muted, fontWeight: '700' },
+  value: { fontSize: 26, fontWeight: '800', color: COLOR.ink },
+  mm: { fontSize: 18, fontWeight: '600', color: COLOR.muted },
+  meta: { fontSize: 14, color: COLOR.muted },
+  missing: { fontSize: 18, color: COLOR.warn, fontWeight: '700' },
   closure: { fontSize: 18, fontWeight: '800' },
   progress: { fontSize: 18, fontWeight: '800' },
-  ready: { color: color.ok },
-  notReady: { color: color.warn },
-  hint: { fontSize: 15, color: color.muted, marginTop: 8 },
+  ready: { color: COLOR.ok },
+  notReady: { color: COLOR.warn },
+  hint: { fontSize: 15, color: COLOR.muted, marginTop: 8 },
 });

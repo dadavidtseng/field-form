@@ -1,6 +1,17 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * units.test.ts
+ *
+ * @module shared/units.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import { feet, formatArea, formatFeetInches, formatLength, inches, mm, parseLength } from './units';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('formatFeetInches', () => {
   it.each([
     [feet(12) + inches(4.375), `12' 4-3/8"`],
@@ -20,6 +31,9 @@ describe('formatFeetInches', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('formatArea', () => {
   it('square feet and square metres', () => {
     const tenByTwelveFt = feet(10) * feet(12);
@@ -28,6 +42,9 @@ describe('formatArea', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('parseLength', () => {
   it.each([
     [`12' 4-3/8"`, feet(12) + inches(4.375)],

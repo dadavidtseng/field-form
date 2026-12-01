@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * [id].tsx
+ *
+ * @module app/app/office/[id]
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   featureNames,
   hitTest,
@@ -5,7 +13,7 @@ import {
   measureSlots,
   type CommentTarget,
   type Hit,
-  type Pt,
+  type Point,
 } from '@field-form/shared';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -22,23 +30,26 @@ import { useLayoutIndex } from '../../sync/useLayoutIndex';
 import { useLayoutSync } from '../../sync/useLayoutSync';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { StatusBadge } from '../../ui/StatusBadge';
-import { breakpoints, color } from '../../ui/theme';
+import { BREAKPOINTS, COLOR } from '../../ui/theme';
 
 const TAP_RADIUS_PX = 24;
 
-/** Marcus's read-only view of one layout, live from the field. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Marcus's read-only view of one layout, live from the field.
+ */
 export default function OfficeLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const sync = useLayoutSync(id, 'office');
   const layout = sync.view;
   const { layouts } = useLayoutIndex('office');
-  const follow = useFollowStore((s) => s.follow);
-  const setFollow = useFollowStore((s) => s.setFollow);
+  const follow = useFollowStore((state) => state.follow);
+  const setFollow = useFollowStore((state) => state.setFollow);
   const [hit, setHit] = useState<Hit | null>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const flashIds = useChangeFlash(layout);
   // iPad-class widths (and phones in landscape) get a side panel; narrow screens get it below.
-  const wide = useWindowDimensions().width >= breakpoints.sideBySideFrom;
+  const wide = useWindowDimensions().width >= BREAKPOINTS.sideBySideFrom;
   useFollowField(layouts, id);
 
   // Field devices on this space right now; wording scales from one crew lead to a whole crew.
@@ -89,9 +100,9 @@ export default function OfficeLayout() {
     />
   ) : null;
 
-  const onTap = (p: Pt, umPerPx: number) => {
+  const onTap = (point: Point, umPerPx: number) => {
     if (!layout) return;
-    setHit(hitTest(layout, p, TAP_RADIUS_PX * umPerPx));
+    setHit(hitTest(layout, point, TAP_RADIUS_PX * umPerPx));
     setActiveKey(null);
   };
 
@@ -154,23 +165,23 @@ export default function OfficeLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.paper },
+  root: { flex: 1, backgroundColor: COLOR.paper },
   body: { flex: 1 },
   bodyWide: { flexDirection: 'row' },
   canvasArea: { flex: 1 },
-  sidePanel: { width: 360, borderLeftWidth: 2, borderLeftColor: color.line },
-  bottomPanel: { maxHeight: '45%', borderTopWidth: 2, borderTopColor: color.line },
-  live: { fontSize: 18, fontWeight: '800', color: color.ok },
+  sidePanel: { width: 360, borderLeftWidth: 2, borderLeftColor: COLOR.line },
+  bottomPanel: { maxHeight: '45%', borderTopWidth: 2, borderTopColor: COLOR.line },
+  live: { fontSize: 18, fontWeight: '800', color: COLOR.ok },
   follow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  followText: { fontSize: 18, fontWeight: '700', color: color.ink },
+  followText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
   deleted: {
     padding: 16,
     fontSize: 22,
     fontWeight: '800',
-    color: color.bad,
+    color: COLOR.bad,
     textAlign: 'center',
     borderTopWidth: 3,
-    borderTopColor: color.bad,
+    borderTopColor: COLOR.bad,
   },
-  hint: { position: 'absolute', bottom: 48, alignSelf: 'center', fontSize: 20, color: color.muted },
+  hint: { position: 'absolute', bottom: 48, alignSelf: 'center', fontSize: 20, color: COLOR.muted },
 });

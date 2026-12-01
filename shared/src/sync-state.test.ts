@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * sync-state.test.ts
+ *
+ * @module shared/sync-state.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import type { LayoutDoc } from './model';
 import { applyOp, type Op } from './ops';
@@ -15,6 +23,9 @@ const create: Op = { t: 'layout.create', name: 'Kitchen', kind: 'room' };
 const rename: Op = { t: 'layout.rename', name: 'Kitchen 2' };
 const start = (): SyncState<LayoutDoc, Op> => initialState<LayoutDoc, Op>(null);
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('sync state machine', () => {
   it('shows a local op immediately and keeps it pending', () => {
     const s = submitLocal(start(), { opId: 'a', op: create }, applyOp);

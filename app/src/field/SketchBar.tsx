@@ -1,20 +1,34 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * SketchBar.tsx
+ *
+ * The controls shown while sketching an outline.
+ *
+ * @module app/field/SketchBar
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { StyleSheet, Text, View } from 'react-native';
 import { BigButton } from '../ui/BigButton';
-import { color } from '../ui/theme';
+import { COLOR } from '../ui/theme';
 
 /**
- * Controls while tapping out corners. Nothing is sent until the sketch is finished, and how it
- * is finished decides what it is: a closed shape (room, deck, patio) or an open line (fence).
+ * ---------------------------------------------------------------------------------------------------
+ * How far the sketch has got, and what finishing it does.
  */
-export function SketchBar({
-  corners,
-  onClose,
-  onFinishOpen,
-}: {
+interface SketchBarProps {
+  /** Corners tapped so far. */
   corners: number;
   onClose: () => void;
   onFinishOpen: () => void;
-}) {
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Controls while tapping out corners. Nothing is sent until the sketch is finished, and how it
+ * is finished decides what it is: a closed shape (room, deck, patio) or an open line (fence).
+ */
+export function SketchBar({ corners, onClose, onFinishOpen }: SketchBarProps) {
   const hint =
     corners === 0
       ? 'Tap where the first corner is.'
@@ -41,8 +55,8 @@ export function SketchBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { padding: 12, gap: 10, borderTopWidth: 3, borderTopColor: color.ink, backgroundColor: color.paper },
-  hint: { fontSize: 20, fontWeight: '700', color: color.ink },
+  bar: { padding: 12, gap: 10, borderTopWidth: 3, borderTopColor: COLOR.ink, backgroundColor: COLOR.paper },
+  hint: { fontSize: 20, fontWeight: '700', color: COLOR.ink },
   row: { flexDirection: 'row', gap: 10 },
   cell: { flex: 1 },
 });

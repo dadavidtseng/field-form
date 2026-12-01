@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * [id].tsx
+ *
+ * @module app/app/field/[id]
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   SimulatedCaliper,
   SimulatedTape,
@@ -19,7 +27,7 @@ import {
   type LayoutKind,
   type WallFeatureKind,
   type Op,
-  type Pt,
+  type Point,
   type Reading,
   type Slot,
   type Um,
@@ -44,10 +52,13 @@ import { BigButton } from '../../ui/BigButton';
 import { PresenceNote } from '../../ui/PresenceNote';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { StatusBadge } from '../../ui/StatusBadge';
-import { HEADER_CONTROL, HEADER_RADIUS, breakpoints, color } from '../../ui/theme';
+import { HEADER_CONTROL_HEIGHT, HEADER_CONTROL_RADIUS, BREAKPOINTS, COLOR } from '../../ui/theme';
 
 const TAP_RADIUS_PX = 32;
-/** `armedKey` value meaning "deliberately nothing selected". */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * `armedKey` value meaning "deliberately nothing selected".
+ */
 const NOTHING = 'nothing';
 
 const KIND_LABEL: Record<LayoutKind, string> = {
@@ -58,26 +69,28 @@ const KIND_LABEL: Record<LayoutKind, string> = {
   other: 'Space',
 };
 
-const timeLabel = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
-/** Dana's screen: sketch the outline by tapping corners, then measure what was drawn. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Dana's screen: sketch the outline by tapping corners, then measure what was drawn.
+ */
 export default function FieldLayout() {
   useKeepAwake();
-  const window = useWindowDimensions();
+  const screen = useWindowDimensions();
   // Phones get compact header controls so the space's name stays readable.
-  const compact = window.width < breakpoints.compactBelow;
+  const compact = screen.width < BREAKPOINTS.compactBelow;
   // Landscape leaves too little height to stack controls under the canvas, so they go beside it.
-  const sideBySide = window.width >= breakpoints.sideBySideFrom && window.width > window.height;
+  const sideBySide = screen.width >= BREAKPOINTS.sideBySideFrom && screen.width > screen.height;
   // Phone landscape is short: shrink controls so they fit beside the plan (tablets keep full size).
-  const dense = sideBySide && window.height < breakpoints.shortBelow;
+  const dense = sideBySide && screen.height < BREAKPOINTS.shortBelow;
   const { id, create } = useLocalSearchParams<{ id: string; create?: LayoutKind }>();
   const sync = useLayoutSync(id, 'field');
   const layout = sync.view;
 
-  const [draft, setDraft] = useState<Pt[]>([]);
+  const [draft, setDraft] = useState<Point[]>([]);
   const [armedKey, setArmedKey] = useState<string | null>(null);
+
   /** Where the armed wall was tapped: a new door/window goes there. */
-  const [lastWallTap, setLastWallTap] = useState<Pt | null>(null);
+  const [lastWallTap, setLastWallTap] = useState<Point | null>(null);
   const [placingPost, setPlacingPost] = useState(false);
   const [keypad, setKeypad] = useState<null | 'manual' | 'next'>(null);
   const [nextOverride, setNextOverride] = useState<Um | null>(null);
@@ -93,7 +106,7 @@ export default function FieldLayout() {
   useEffect(() => {
     if (!create || created.current) return;
     created.current = true;
-    setError(sync.submit({ t: 'layout.create', name: `${KIND_LABEL[create]} · ${timeLabel()}`, kind: create }));
+    setError(sync.submit({ t: 'layout.create', name: `${KIND_LABEL[create]} · ${currentTimeLabel()}`, kind: create }));
     router.setParams({ create: undefined });
   }, [create, sync]);
 
@@ -107,41 +120,58 @@ export default function FieldLayout() {
   const slotsOf = (featureId: string) =>
     slots.filter((s) => s.target.kind === 'feature' && s.target.featureId === featureId);
 
-  const run = (op: Op) => setError(sync.submit(op));
+  const armedWallId =
+    armed?.target.kind === 'wall'
+      ? armed.target.wallId
+      : armed?.target.kind === 'closing'
+        ? (layout?.outline.closingWallId ?? null)
+        : null;
+  const armedFeatureId = armed?.target.kind === 'feature' ? armed.target.featureId : null;
+  const armedFeature = armedFeatureId ? layout?.features[armedFeatureId] : undefined;
+  const names = layout ? featureNames(layout) : {};
+  const progress = requiredProgress(slots);
 
-  // ---- sketch ----
+  const submitOp = (op: Op) => setError(sync.submit(op));
+
+  /**
+   * ---------------------------------------------------------------------------------------------------
+   * sketch
+   */
 
   const finishSketch = (close: boolean) => {
     const walls = wallsFromCorners(draft, randomUUID);
     const ops: BaseOp[] = walls.map((wall) => ({ t: 'wall.add', wall }));
     if (close) ops.push({ t: 'outline.close', closingWallId: randomUUID() });
-    run({ t: 'batch', ops }); // one undo step, one commit
+    submitOp({ t: 'batch', ops }); // one undo step, one commit
     setDraft([]);
     setArmedKey(null);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
-  const tapWhileSketching = (p: Pt, radius: number) => {
+  const tapWhileSketching = (point: Point, radius: number) => {
     const first = draft[0];
-    if (first && draft.length >= 3 && Math.hypot(p.x - first.x, p.y - first.y) <= radius) {
+    if (first && draft.length >= 3 && Math.hypot(point.x - first.x, point.y - first.y) <= radius) {
       return finishSketch(true);
     }
     const last = draft[draft.length - 1];
-    setDraft([...draft, last ? snapCorner(last, p) : p]);
+    setDraft([...draft, last ? snapCorner(last, point) : point]);
     void Haptics.selectionAsync();
   };
 
-  // ---- measure ----
+  /**
+   * ---------------------------------------------------------------------------------------------------
+   * measure
+   */
 
   const record = (value: Um, source: Reading['source'] | 'manual', device?: string) => {
     if (!armed) return;
-    const err = sync.submit({
+    const submitError = sync.submit({
       t: 'dimension.set',
       target: armed.target,
       dim: { value, source, device, capturedAt: Date.now(), capturedBy: 'Field' },
     });
-    setError(err);
-    if (err) return;
+    setError(submitError);
+    if (submitError) return;
     setNextOverride(null);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     // Auto-advance: treat this slot as filled and arm the next empty one.
@@ -150,20 +180,20 @@ export default function FieldLayout() {
   };
 
   // Readings arrive from the device, not from the button handler, exactly as a Bluetooth tape would.
-  const onReading = useEffectEvent((r: Reading) => record(r.value, r.source, r.device));
+  const onReading = useEffectEvent((reading: Reading) => record(reading.value, reading.source, reading.device));
   useEffect(() => {
-    const offTape = tape.onReading((r) => onReading(r));
-    const offCaliper = caliper.onReading((r) => onReading(r));
+    const offTape = tape.onReading((reading) => onReading(reading));
+    const offCaliper = caliper.onReading((reading) => onReading(reading));
     return () => {
       offTape();
       offCaliper();
     };
   }, [tape, caliper]);
 
-  const tapWhileMeasuring = (p: Pt, radius: number) => {
+  const tapWhileMeasuring = (point: Point, radius: number) => {
     if (!layout) return;
-    if (placingPost) return addPost(p);
-    const hit = hitTest(layout, p, radius);
+    if (placingPost) return addPost(point);
+    const hit = hitTest(layout, point, radius);
     if (!hit) {
       setArmedKey(NOTHING); // tap on empty space deselects, as on the office screen
       setLastWallTap(null);
@@ -185,17 +215,20 @@ export default function FieldLayout() {
         ? ({ kind: 'closing' } as const)
         : ({ kind: 'wall', wallId: hit.id } as const);
     setArmedKey(targetKey(target));
-    setLastWallTap(p);
+    setLastWallTap(point);
   };
 
-  // ---- features ----
+  /**
+   * ---------------------------------------------------------------------------------------------------
+   * features
+   */
 
   /** Add a feature and arm its first measurement, so the next tape press measures it. */
   const addFeature = (feature: Feature | null, firstField: string) => {
     if (!feature) return;
-    const err = sync.submit({ t: 'feature.add', feature });
-    setError(err);
-    if (err) return;
+    const submitError = sync.submit({ t: 'feature.add', feature });
+    setError(submitError);
+    if (submitError) return;
     setArmedKey(targetKey({ kind: 'feature', featureId: feature.id, field: firstField }));
     setNextOverride(null);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -206,35 +239,24 @@ export default function FieldLayout() {
     addFeature(placeWallFeature(layout, armedWallId, kind, randomUUID(), lastWallTap ?? undefined), 'width');
   };
 
-  function addPost(p: Pt) {
+  function addPost(point: Point) {
     setPlacingPost(false);
-    if (layout) addFeature(placePost(layout, p, randomUUID()), 'dx');
+    if (layout) addFeature(placePost(layout, point, randomUUID()), 'dx');
   }
 
   const removeArmedFeature = () => {
     if (!armedFeatureId) return;
-    run({ t: 'feature.remove', id: armedFeatureId });
+    submitOp({ t: 'feature.remove', id: armedFeatureId });
     setArmedKey(null);
   };
 
-  const onTap = (p: Pt, umPerPx: number) =>
-    sketching ? tapWhileSketching(p, TAP_RADIUS_PX * umPerPx) : tapWhileMeasuring(p, TAP_RADIUS_PX * umPerPx);
+  const onTap = (point: Point, umPerPx: number) =>
+    sketching ? tapWhileSketching(point, TAP_RADIUS_PX * umPerPx) : tapWhileMeasuring(point, TAP_RADIUS_PX * umPerPx);
 
   const undo = () => {
     if (draft.length) return setDraft(draft.slice(0, -1)); // sketch corners are local until finished
     setError(sync.undo());
   };
-
-  const armedWallId =
-    armed?.target.kind === 'wall'
-      ? armed.target.wallId
-      : armed?.target.kind === 'closing'
-        ? (layout?.outline.closingWallId ?? null)
-        : null;
-  const armedFeatureId = armed?.target.kind === 'feature' ? armed.target.featureId : null;
-  const armedFeature = armedFeatureId ? layout?.features[armedFeatureId] : undefined;
-  const names = layout ? featureNames(layout) : {};
-  const progress = requiredProgress(slots);
 
   // Comments follow the selection: the armed wall or feature, or the whole space.
   const commentTarget = layout ? commentTargetFor(layout, armed?.target ?? null) : null;
@@ -301,7 +323,7 @@ export default function FieldLayout() {
       {layout?.archived && (
         <View style={styles.deleted}>
           <Text style={styles.deletedText}>This space is deleted.</Text>
-          <BigButton label="Restore" onPress={() => run({ t: 'layout.archive', archived: false })} />
+          <BigButton label="Restore" onPress={() => submitOp({ t: 'layout.archive', archived: false })} />
         </View>
       )}
       {layout &&
@@ -365,7 +387,7 @@ export default function FieldLayout() {
               title={`Comments · ${commentTitle}`}
               comments={targetComments}
               onAdd={(tag, text) =>
-                run({
+                submitOp({
                   t: 'comment.add',
                   comment: {
                     id: randomUUID(),
@@ -378,7 +400,7 @@ export default function FieldLayout() {
                   },
                 })
               }
-              onToggle={(commentId, resolved) => run({ t: 'comment.resolve', id: commentId, resolved })}
+              onToggle={(commentId, resolved) => submitOp({ t: 'comment.resolve', id: commentId, resolved })}
             />
             <BigButton label="Close" onPress={() => setCommentsOpen(false)} />
           </ScrollView>
@@ -390,11 +412,11 @@ export default function FieldLayout() {
           onClose={() => setMenuOpen(false)}
           onRename={(name) => {
             setMenuOpen(false);
-            run({ t: 'layout.rename', name });
+            submitOp({ t: 'layout.rename', name });
           }}
           onDelete={() => {
             setMenuOpen(false);
-            run({ t: 'layout.archive', archived: true });
+            submitOp({ t: 'layout.archive', archived: true });
           }}
         />
       )}
@@ -443,48 +465,56 @@ export default function FieldLayout() {
   );
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the current time as a short label, e.g. "3:07 PM", for naming a new space.
+ */
+function currentTimeLabel(): string {
+  return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.paper },
+  root: { flex: 1, backgroundColor: COLOR.paper },
   flex: { flex: 1 },
   row: { flex: 1, flexDirection: 'row' },
-  side: { width: 380, borderLeftWidth: 2, borderLeftColor: color.line },
+  side: { width: 380, borderLeftWidth: 2, borderLeftColor: COLOR.line },
   sideContent: { flexGrow: 1, justifyContent: 'flex-end' },
-  error: { fontSize: 18, color: color.bad, paddingHorizontal: 16, paddingVertical: 6 },
+  error: { fontSize: 18, color: COLOR.bad, paddingHorizontal: 16, paddingVertical: 6 },
   undo: {
-    minHeight: HEADER_CONTROL,
-    minWidth: HEADER_CONTROL,
+    minHeight: HEADER_CONTROL_HEIGHT,
+    minWidth: HEADER_CONTROL_HEIGHT,
     paddingHorizontal: 12,
-    borderRadius: HEADER_RADIUS,
+    borderRadius: HEADER_CONTROL_RADIUS,
     borderWidth: 2,
-    borderColor: color.ink,
+    borderColor: COLOR.ink,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  undoText: { fontSize: 18, fontWeight: '800', color: color.ink },
+  undoText: { fontSize: 18, fontWeight: '800', color: COLOR.ink },
   menu: {
-    minWidth: HEADER_CONTROL,
-    minHeight: HEADER_CONTROL,
-    borderRadius: HEADER_RADIUS,
+    minWidth: HEADER_CONTROL_HEIGHT,
+    minHeight: HEADER_CONTROL_HEIGHT,
+    borderRadius: HEADER_CONTROL_RADIUS,
     borderWidth: 2,
-    borderColor: color.ink,
+    borderColor: COLOR.ink,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  menuText: { fontSize: 32, fontWeight: '900', color: color.ink },
+  menuText: { fontSize: 32, fontWeight: '900', color: COLOR.ink },
   sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     maxHeight: '75%',
-    backgroundColor: color.paper,
+    backgroundColor: COLOR.paper,
     borderTopWidth: 3,
-    borderTopColor: color.ink,
+    borderTopColor: COLOR.ink,
   },
   sheetFill: { top: 0, maxHeight: '100%' },
   sheetContent: { padding: 12, gap: 12 },
-  deleted: { padding: 16, gap: 12, borderTopWidth: 3, borderTopColor: color.bad },
-  deletedText: { fontSize: 20, fontWeight: '800', color: color.bad },
+  deleted: { padding: 16, gap: 12, borderTopWidth: 3, borderTopColor: COLOR.bad },
+  deletedText: { fontSize: 20, fontWeight: '800', color: COLOR.bad },
   disabled: { opacity: 0.35 },
   pressed: { opacity: 0.6 },
 });

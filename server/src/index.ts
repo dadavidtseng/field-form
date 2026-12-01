@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * index.ts
+ *
+ * Entry point: opens the commit store, serves the hub over WebSocket and answers `/health`.
+ *
+ * @module server/index
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
@@ -12,7 +22,7 @@ const log = (line: string) => console.log(`[sync] ${line}`);
 
 const hub = new Hub(openSqliteStore(dbPath), log);
 
-const http = createServer((req, res) => {
+const httpServer = createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
     return;
@@ -20,25 +30,25 @@ const http = createServer((req, res) => {
   res.writeHead(404).end();
 });
 
-const wss = new WebSocketServer({ server: http });
-wss.on('connection', (ws) => {
+const socketServer = new WebSocketServer({ server: httpServer });
+socketServer.on('connection', (ws) => {
   const session = hub.connect((msg) => ws.send(JSON.stringify(msg)));
   ws.on('message', (data) => session.receive(data.toString()));
   ws.on('close', () => session.close());
 });
 
-http.listen(port, '0.0.0.0', () => {
+httpServer.listen(port, '0.0.0.0', () => {
   log(`listening on ws://0.0.0.0:${port}  (db: ${dbPath})`);
   if (process.env.IN_CONTAINER) {
     // Interface addresses inside a container are not reachable from phones; the host's are.
     log(`  in a container: devices connect to this computer's LAN IP on port ${port}`);
     return;
   }
-  const lan = Object.values(networkInterfaces())
+  const lanAddresses = Object.values(networkInterfaces())
     .flat()
-    .filter((i) => i && i.family === 'IPv4' && !i.internal)
-    .map((i) => i!.address);
-  for (const ip of lan) log(`  physical devices on this network: ws://${ip}:${port}`);
+    .filter((nic) => nic && nic.family === 'IPv4' && !nic.internal)
+    .map((nic) => nic!.address);
+  for (const ip of lanAddresses) log(`  physical devices on this network: ws://${ip}:${port}`);
   log(`  Android emulator: ws://10.0.2.2:${port}`);
 });
 
@@ -47,8 +57,8 @@ http.listen(port, '0.0.0.0', () => {
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
     log(`${signal}: shutting down`);
-    wss.close();
-    http.close(() => process.exit(0));
+    socketServer.close();
+    httpServer.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 2000).unref();
   });
 }

@@ -1,31 +1,57 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * StatusBadge.tsx
+ *
+ * The sync status shown in every screen header.
+ *
+ * @module app/ui/StatusBadge
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { StyleSheet, Text, View } from 'react-native';
 import type { SyncStatus } from '../sync/SyncClient';
-import { HEADER_CONTROL, HEADER_RADIUS, color } from './theme';
+import { HEADER_CONTROL_HEIGHT, HEADER_CONTROL_RADIUS, COLOR } from './theme';
 
-const label: Record<SyncStatus, string> = {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The symbol and word for each sync status.
+ */
+const STATUS_LABEL: Record<SyncStatus, string> = {
   connecting: '○ Connecting',
   syncing: '◐ Syncing',
   online: '● Synced',
   offline: '○ Offline',
 };
 
-/** Sync status that never blocks work. Text + symbol, never colour alone, so it reads in bright sun. */
-export function StatusBadge({
-  status,
-  pending,
-  compact,
-}: {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * What the badge reports.
+ */
+interface StatusBadgeProps {
   status: SyncStatus;
+
+  /** Edits not yet confirmed by the server. */
   pending: number;
+
   /** Phones: symbol (+ pending count) only, so the screen title keeps its room. */
   compact?: boolean;
-}) {
-  const full = status === 'online' && pending > 0 ? `◐ Pending ${pending}` : label[status];
-  const text = compact ? (status === 'online' && pending > 0 ? `◐ ${pending}` : label[status].split(' ')[0]) : full;
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Sync status that never blocks work. Text + symbol, never colour alone, so it reads in bright sun.
+ */
+export function StatusBadge({ status, pending, compact }: StatusBadgeProps) {
+  const fullText = status === 'online' && pending > 0 ? `◐ Pending ${pending}` : STATUS_LABEL[status];
+  const text = compact
+    ? status === 'online' && pending > 0
+      ? `◐ ${pending}`
+      : STATUS_LABEL[status].split(' ')[0]
+    : fullText;
   const tint =
-    status === 'online' ? (pending > 0 ? color.warn : color.ok) : status === 'offline' ? color.bad : color.muted;
+    status === 'online' ? (pending > 0 ? COLOR.warn : COLOR.ok) : status === 'offline' ? COLOR.bad : COLOR.muted;
   return (
-    <View style={[styles.badge, { borderColor: tint }]} accessibilityLabel={full}>
+    <View style={[styles.badge, { borderColor: tint }]} accessibilityLabel={fullText}>
       <Text style={[styles.text, { color: tint }]}>{text}</Text>
     </View>
   );
@@ -34,10 +60,10 @@ export function StatusBadge({
 const styles = StyleSheet.create({
   badge: {
     // minHeight, not height: very large system font sizes grow the badge instead of clipping it.
-    minHeight: HEADER_CONTROL,
-    minWidth: HEADER_CONTROL,
+    minHeight: HEADER_CONTROL_HEIGHT,
+    minWidth: HEADER_CONTROL_HEIGHT,
     borderWidth: 2,
-    borderRadius: HEADER_RADIUS,
+    borderRadius: HEADER_CONTROL_RADIUS,
     paddingHorizontal: 12,
     justifyContent: 'center',
     alignItems: 'center',

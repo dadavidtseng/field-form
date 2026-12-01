@@ -1,8 +1,16 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * features.test.ts
+ *
+ * @module shared/features.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import { placePost, placeWallFeature, featureNames } from './features';
 import { featureFits, measureGuide, postPosition, wallFeatureSpan } from './geometry';
 import { measureSlots, nextUnmeasured, requiredProgress } from './measure';
-import type { Feature, Layout } from './model';
+import type { Feature, Layout, WallFeature } from './model';
 import { applyOp } from './ops';
 import { room12x10 } from './test-helpers';
 import { feet, inches } from './units';
@@ -11,6 +19,9 @@ const room = () => room12x10() as Layout;
 const add = (doc: Layout, f: Feature | null) => applyOp(doc, { t: 'feature.add', feature: f! }) as Layout;
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(2);
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('placing features', () => {
   it('a door is centred on the tap and drawn at its default width', () => {
     const door = placeWallFeature(room(), 'w1', 'door', 'd1', { x: feet(6), y: inches(1) })!;
@@ -36,7 +47,7 @@ describe('placing features', () => {
     const post = placePost(room(), tap, 'p1')!;
     expect(post.kind).toBe('post');
     const doc = add(room(), post);
-    const at = postPosition(doc, post as Extract<Feature, { kind: 'post' }>)!;
+    const at = postPosition(doc, post)!;
     near(at.x, tap.x);
     near(at.y, tap.y);
   });
@@ -49,6 +60,9 @@ describe('placing features', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('measuring from the nearer corner', () => {
   it('a door near the end of a wall is measured from that end', () => {
     const door = placeWallFeature(room(), 'w1', 'door', 'd1', { x: feet(10), y: 0 })!;
@@ -59,7 +73,7 @@ describe('measuring from the nearer corner', () => {
       target: { kind: 'feature', featureId: 'd1', field: 'offset' },
       dim: { value: feet(1) },
     }) as Layout;
-    const span = wallFeatureSpan(doc, doc.features.d1 as Exclude<Feature, { kind: 'post' }>)!;
+    const span = wallFeatureSpan(doc, doc.features.d1 as WallFeature)!;
     near(span.b.x, feet(11)); // 1' in from the far corner at 12'
   });
 
@@ -83,6 +97,9 @@ describe('measuring from the nearer corner', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('measuring features', () => {
   it('feature slots follow the walls: offset then width, along then out', () => {
     let doc = add(room(), placeWallFeature(room(), 'w1', 'door', 'd1'));
@@ -133,7 +150,7 @@ describe('measuring features', () => {
       target: { kind: 'feature', featureId: 'd1', field: 'offset' },
       dim: { value: feet(1) },
     }) as Layout;
-    const span = wallFeatureSpan(doc, doc.features.d1 as Exclude<Feature, { kind: 'post' }>)!;
+    const span = wallFeatureSpan(doc, doc.features.d1 as WallFeature)!;
     near(span.a.x, feet(1));
   });
 });

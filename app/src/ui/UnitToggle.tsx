@@ -1,11 +1,24 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * UnitToggle.tsx
+ *
+ * The header button that switches display units.
+ *
+ * @module app/ui/UnitToggle
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useUnits } from '../state/units';
-import { HEADER_CONTROL, HEADER_RADIUS, color } from './theme';
+import { HEADER_CONTROL_HEIGHT, HEADER_CONTROL_RADIUS, COLOR } from './theme';
 
-/** Switches this device between ft-in and metric display. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Switches this device between ft-in and metric display.
+ */
 export function UnitToggle() {
-  const system = useUnits((s) => s.system);
-  const toggle = useUnits((s) => s.toggle);
+  const system = useUnits((state) => state.system);
+  const toggle = useUnits((state) => state.toggle);
   return (
     <Pressable
       accessibilityRole="button"
@@ -20,15 +33,15 @@ export function UnitToggle() {
 
 const styles = StyleSheet.create({
   toggle: {
-    minHeight: HEADER_CONTROL,
-    minWidth: HEADER_CONTROL,
+    minHeight: HEADER_CONTROL_HEIGHT,
+    minWidth: HEADER_CONTROL_HEIGHT,
     paddingHorizontal: 12,
     borderWidth: 2,
-    borderColor: color.ink,
-    borderRadius: HEADER_RADIUS,
+    borderColor: COLOR.ink,
+    borderRadius: HEADER_CONTROL_RADIUS,
     justifyContent: 'center',
     alignItems: 'center',
   },
   pressed: { opacity: 0.6 },
-  text: { fontSize: 18, fontWeight: '800', color: color.ink },
+  text: { fontSize: 18, fontWeight: '800', color: COLOR.ink },
 });

@@ -1,8 +1,19 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * hub.test.ts
+ *
+ * @module server/hub.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import type { ServerMsg } from '@field-form/shared';
 import { Hub } from './hub';
 import { openSqliteStore } from './store';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 function client(hub: Hub) {
   const inbox: ServerMsg[] = [];
   const session = hub.connect((m) => inbox.push(m));
@@ -17,6 +28,9 @@ const hello = (role: 'field' | 'office', lastSeq = 0, clientId: string = role) =
   ({ type: 'hello', layoutId: 'L1', clientId, role, lastSeq }) as const;
 const create = { t: 'layout.create', name: 'Kitchen', kind: 'room' } as const;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('Hub layout index', () => {
   it('lists created layouts and tracks whether a field device has them open', () => {
     const hub = new Hub(openSqliteStore(':memory:'));
@@ -74,6 +88,9 @@ describe('Hub layout index', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('Hub presence (many-to-many)', () => {
   it('two field devices and an office all see the counts, and every commit', () => {
     const hub = new Hub(openSqliteStore(':memory:'));
@@ -99,6 +116,9 @@ describe('Hub presence (many-to-many)', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('Hub presence counts devices', () => {
   it('one device with two connections counts once, and still counts after one closes', () => {
     const hub = new Hub(openSqliteStore(':memory:'));
@@ -117,6 +137,9 @@ describe('Hub presence counts devices', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('Hub comments', () => {
   it("the office's comment commits and reaches the field; its geometry edit does not", () => {
     const hub = new Hub(openSqliteStore(':memory:'));
@@ -140,6 +163,9 @@ describe('Hub comments', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('Hub contract', () => {
   it('broadcasts one commit to every subscriber, author included', () => {
     const hub = new Hub(openSqliteStore(':memory:'));

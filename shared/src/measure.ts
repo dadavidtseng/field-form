@@ -5,71 +5,205 @@
  * The measuring flow: which slots exist, in what order Dana fills them, and how far a closed outline
  * is out once the closing wall is measured.
  *
- * @module shared/src
+ * @module shared/measure
  * ---------------------------------------------------------------------------------------------------
  */
 
 import { featureNames } from './features';
-import { SQ_UM_PER_SQ_FT, area, closure, featureFits, perimeter, segments } from './geometry';
-import { DETAIL_FIELDS, type Dimension, type DimensionTarget, type Feature, type Layout } from './model';
-import { inches, type Um } from './units';
+import { area, closure, featureFits, perimeter, segments } from './geometry';
+import {
+  DETAIL_FIELDS,
+  featureDimension,
+  type Dimension,
+  type DimensionTarget,
+  type Feature,
+  type FeatureKind,
+  type Layout,
+} from './model';
+import { SQ_UM_PER_SQ_FT, inches, type SqUm, type Um } from './units';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The two measurements that fix a feature's position and size, in the order Dana takes them.
+ */
+// Width first: it is the thing Dana is looking at. Then where it sits.
+const BASIC_FIELDS: Record<FeatureKind, string[]> = {
+  door: ['width', 'offset'],
+  window: ['width', 'offset'],
+  opening: ['width', 'offset'],
+  step: ['width', 'offset'],
+  post: ['dx', 'dy'],
+};
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Extras for quoting and cut lists; measured only when they matter for the job.
+ */
+const OPTIONAL_FIELDS: Record<FeatureKind, string[]> = {
+  door: ['height'],
+  window: ['sill', 'height'],
+  opening: [],
+  step: ['rise', 'run'],
+  post: ['size'],
+};
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Typical values offered as the next reading until measured.
+ */
+const OPTIONAL_ESTIMATE: Record<string, Um> = {
+  height: inches(80),
+  sill: inches(36),
+  rise: inches(7),
+  run: inches(11),
+  size: inches(3.5), // a nominal 4x4 post
+};
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * How each field is named in a slot label.
+ */
+// Labels refer to what the canvas shows: the yellow corner and the dimension line.
+const FIELD_LABEL: Record<string, string> = {
+  width: 'width',
+  offset: 'from the yellow corner',
+  dx: 'along the wall from the yellow corner',
+  dy: 'out from that wall',
+  height: 'height',
+  sill: 'sill height',
+  rise: 'rise',
+  run: 'run (tread depth)',
+  size: 'size',
+};
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Largest closure error that is normal tape slop.
+ */
+const CLOSURE_OK_UM = inches(0.25);
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Largest closure error that is only worth a second look; anything beyond means re-measure.
+ */
+const CLOSURE_WARN_UM = inches(1);
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One value waiting to be measured: a wall, the closing wall, or one field of a feature.
+ */
 export interface Slot {
   target: DimensionTarget;
+
   /** Stable key for React lists and "which slot is armed". */
   key: string;
   label: string;
+
   /** What the slot shows until measured (sketch or computed length). */
   estimateUm: Um;
   value: Um | null;
+
   /** The stored measurement with its provenance (source, device, time, who), if any. */
   dim: Dimension | null;
+
   /** Nice to have (door height, sill, post size…): never auto-armed, never blocks "ready to quote". */
   optional: boolean;
+
   /** Fine detail measured with calipers by default, and shown to 1/32" / 0.01 mm. */
   detail: boolean;
 }
 
-export function targetKey(t: DimensionTarget): string {
-  switch (t.kind) {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * How far off a closed outline is: within tape slop, worth a second look, or re-measure.
+ */
+export type ClosureLevel = 'ok' | 'warn' | 'bad';
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A closure error and how serious it is.
+ */
+export interface ClosureCheck {
+  errorUm: Um;
+  level: ClosureLevel;
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The numbers an estimator reads first, from {@link layoutSummary}.
+ */
+export interface LayoutSummaryNumbers {
+  /** Linear length: fences and trim. Uses measured lengths where taken, sketch estimates otherwise. */
+  perimeterUm: Um;
+
+  /** Square feet for closed shapes (decks, floors); null for an open line. */
+  areaSqFt: number | null;
+
+  /** The same area in µm², for formatting in either unit system. */
+  areaSqUm: SqUm | null;
+  closure: ClosureCheck | null;
+  measured: number;
+  total: number;
+
+  /** Unresolved comments: an open question also means "not ready to quote". */
+  openComments: number;
+
+  /** Features that no longer fit their wall after a re-measure (flagged, never moved). */
+  misfitIds: string[];
+
+  /**
+   * Safe to quote from: something drawn, every required measurement taken, no open questions,
+   * no feature hanging off its wall, and the shape closes to within an inch.
+   */
+  readyToQuote: boolean;
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns a stable string key for a measurable slot, e.g. `wall:w1` or `feature:d1:width`.
+ */
+export function targetKey(target: DimensionTarget): string {
+  switch (target.kind) {
     case 'wall':
-      return `wall:${t.wallId}`;
+      return `wall:${target.wallId}`;
     case 'closing':
       return 'closing';
     case 'feature':
-      return `feature:${t.featureId}:${t.field}`;
+      return `feature:${target.featureId}:${target.field}`;
   }
 }
 
-/** Every measurable slot, in walking order: drawn walls, then the closing wall. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns every measurable slot, in walking order: drawn walls, then the closing wall, then each
+ * feature's basic measurements followed by its optional extras.
+ */
 export function measureSlots(layout: Layout): Slot[] {
-  const segs = segments(layout.outline);
-  const total = segs.length;
-  const wallSlots: Slot[] = segs.map((s, i) => {
+  const outlineSegments = segments(layout.outline);
+  const total = outlineSegments.length;
+  const wallSlots: Slot[] = outlineSegments.map((s, i) => {
     const target: DimensionTarget = s.closing ? { kind: 'closing' } : { kind: 'wall', wallId: s.wallId };
     const dim = s.closing
       ? layout.outline.closingLength
       : (layout.outline.walls.find((w) => w.id === s.wallId)?.length ?? null);
-    const value = dim?.value ?? null;
     return {
       target,
       key: targetKey(target),
       label: s.closing ? `Last wall · back to start (${i + 1} of ${total})` : `Wall ${i + 1} of ${total}`,
       estimateUm: Math.round(s.length),
-      value,
+      value: dim?.value ?? null,
       dim,
       optional: false,
       detail: false,
     };
   });
 
-  // Then each feature's measurements, in the order the features were added: the two that fix
-  // its position and size, then its optional extras.
+  // Features come in the order they were added.
   const names = featureNames(layout);
   const featureSlots: Slot[] = Object.values(layout.features).flatMap((f) =>
     [...BASIC_FIELDS[f.kind], ...OPTIONAL_FIELDS[f.kind]].map((field) => {
       const target: DimensionTarget = { kind: 'feature', featureId: f.id, field };
-      const dim = (f as Record<string, unknown>)[field] as Dimension | undefined;
+      const dim = featureDimension(f, field);
       const optional = OPTIONAL_FIELDS[f.kind].includes(field);
       return {
         target,
@@ -86,58 +220,12 @@ export function measureSlots(layout: Layout): Slot[] {
   return [...wallSlots, ...featureSlots];
 }
 
-/** The two measurements that fix a feature's position and size; the rest are optional extras. */
-// Width first: it is the thing Dana is looking at. Then where it sits.
-const BASIC_FIELDS: Record<Feature['kind'], string[]> = {
-  door: ['width', 'offset'],
-  window: ['width', 'offset'],
-  opening: ['width', 'offset'],
-  step: ['width', 'offset'],
-  post: ['dx', 'dy'],
-};
-
-/** Extras for quoting and cut lists; measured only when they matter for the job. */
-const OPTIONAL_FIELDS: Record<Feature['kind'], string[]> = {
-  door: ['height'],
-  window: ['sill', 'height'],
-  opening: [],
-  step: ['rise', 'run'],
-  post: ['size'],
-};
-
-/** Typical values offered as the next reading until measured. */
-const OPTIONAL_ESTIMATE: Record<string, Um> = {
-  height: inches(80),
-  sill: inches(36),
-  rise: inches(7),
-  run: inches(11),
-  size: inches(3.5), // a nominal 4x4 post
-};
-
-// Labels refer to what the canvas shows: the yellow corner and the dimension line.
-const FIELD_LABEL: Record<string, string> = {
-  width: 'width',
-  offset: 'from the yellow corner',
-  dx: 'along the wall from the yellow corner',
-  dy: 'out from that wall',
-  height: 'height',
-  sill: 'sill height',
-  rise: 'rise',
-  run: 'run (tread depth)',
-  size: 'size',
-};
-
-function sketchFor(f: Feature, field: string): Um {
-  if (f.kind === 'post') return field === 'dx' ? f.sketch.dx : f.sketch.dy;
-  return field === 'offset' ? f.sketch.offset : f.sketch.width;
-}
-
-/** True for a slot that measures a feature, as opposed to a wall. */
-export const isFeatureSlot = (s: Slot): boolean => s.target.kind === 'feature';
-
 /**
- * The next empty required slot after `afterKey` (wrapping round), or null when everything
- * required is measured. Optional extras are never auto-armed; Dana picks them when they matter.
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the next empty required slot after `afterKey` (wrapping round), or null when everything
+ * required is measured.
+ *
+ * @remarks Optional extras are never auto-armed; Dana picks them when they matter.
  */
 export function nextUnmeasured(slots: Slot[], afterKey?: string | null): Slot | null {
   const start = afterKey ? slots.findIndex((s) => s.key === afterKey) + 1 : 0;
@@ -148,65 +236,56 @@ export function nextUnmeasured(slots: Slot[], afterKey?: string | null): Slot | 
   return null;
 }
 
-/** Progress counts only what a quote needs; optional extras never hold it up. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Counts measured and total required slots; optional extras never hold up a quote.
+ */
 export function requiredProgress(slots: Slot[]): { measured: number; total: number } {
   const required = slots.filter((s) => !s.optional);
   return { measured: required.filter((s) => s.value !== null).length, total: required.length };
 }
 
-export type ClosureLevel = 'ok' | 'warn' | 'bad';
-
-/** Within 1/4" is normal tape slop; up to 1" is worth a second look; beyond that, re-measure. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Grades a closure error: within 1/4" is normal tape slop, up to 1" is worth a second look, and
+ * beyond that, re-measure.
+ */
 export function closureLevel(errorUm: Um): ClosureLevel {
-  const e = Math.abs(errorUm);
-  if (e <= inches(0.25)) return 'ok';
-  if (e <= inches(1)) return 'warn';
+  const magnitude = Math.abs(errorUm);
+  if (magnitude <= CLOSURE_OK_UM) return 'ok';
+  if (magnitude <= CLOSURE_WARN_UM) return 'warn';
   return 'bad';
 }
 
-/** Closure error of a closed, closing-measured outline, or null if it cannot be judged yet. */
-export function closureCheck(layout: Layout): { errorUm: Um; level: ClosureLevel } | null {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the closure error of a closed outline whose closing wall is measured, or null if it cannot
+ * be judged yet.
+ */
+export function closureCheck(layout: Layout): ClosureCheck | null {
   const c = closure(layout.outline);
   if (!c || c.error === null) return null;
   return { errorUm: c.error, level: closureLevel(c.error) };
 }
 
-export interface LayoutSummaryNumbers {
-  /** Linear length: fences and trim. Uses measured lengths where taken, sketch estimates otherwise. */
-  perimeterUm: Um;
-  /** Square feet for closed shapes (decks, floors); null for an open line. */
-  areaSqFt: number | null;
-  /** The same area in µm², for formatting in either unit system. */
-  areaSqUm: number | null;
-  closure: { errorUm: Um; level: ClosureLevel } | null;
-  measured: number;
-  total: number;
-  /** Unresolved comments: an open question also means "not ready to quote". */
-  openComments: number;
-  /** Features that no longer fit their wall after a re-measure (flagged, never moved). */
-  misfitIds: string[];
-  /**
-   * Safe to quote from: something drawn, every required measurement taken, no open questions,
-   * no feature hanging off its wall, and the shape closes to within an inch.
-   */
-  readyToQuote: boolean;
-}
-
-/** What an estimator needs first: size, how trustworthy it is, and what is still missing. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Summarises what an estimator needs first: size, how trustworthy it is, and what is still missing.
+ */
 export function layoutSummary(layout: Layout): LayoutSummaryNumbers {
   const slots = measureSlots(layout);
-  const sqUm = area(layout.outline);
+  const areaSqUm = area(layout.outline);
   const progress = requiredProgress(slots);
-  const closureNow = closureCheck(layout);
+  const closureResult = closureCheck(layout);
   const openComments = Object.values(layout.comments ?? {}).filter((c) => !c.resolved).length;
   const misfitIds = Object.values(layout.features)
     .filter((f) => !featureFits(layout, f))
     .map((f) => f.id);
   return {
     perimeterUm: perimeter(layout.outline),
-    areaSqFt: sqUm === null ? null : sqUm / SQ_UM_PER_SQ_FT,
-    areaSqUm: sqUm,
-    closure: closureNow,
+    areaSqFt: areaSqUm === null ? null : areaSqUm / SQ_UM_PER_SQ_FT,
+    areaSqUm,
+    closure: closureResult,
     ...progress,
     openComments,
     misfitIds,
@@ -215,6 +294,16 @@ export function layoutSummary(layout: Layout): LayoutSummaryNumbers {
       progress.measured === progress.total &&
       openComments === 0 &&
       misfitIds.length === 0 &&
-      closureNow?.level !== 'bad',
+      closureResult?.level !== 'bad',
   };
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the sketch value behind a basic field: a post's along/out distances, or a wall feature's
+ * offset/width.
+ */
+function sketchFor(f: Feature, field: string): Um {
+  if (f.kind === 'post') return field === 'dx' ? f.sketch.dx : f.sketch.dy;
+  return field === 'offset' ? f.sketch.offset : f.sketch.width;
 }
