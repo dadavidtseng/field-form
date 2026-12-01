@@ -178,7 +178,7 @@ export const isWallFeature = (f: Feature): f is WallFeature => f.kind !== 'post'
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * Dimension fields each feature kind may carry, in measuring order (drives auto-advance).
+ * Dimension fields each feature kind may carry; ops reject any other field name.
  */
 export const FEATURE_FIELDS = {
   door: ['offset', 'width', 'height'],

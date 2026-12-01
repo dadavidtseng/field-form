@@ -13,6 +13,10 @@ import { distance, segmentFor, segments, wallFrame, type Point, type Segment } f
 import { EMPTY_DIMENSION, type FeatureKind, type Layout, type PostFeature, type WallFeature } from './model';
 import { inches, type Um } from './units';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The kinds of feature that sit in a wall: door, window, opening or step.
+ */
 export type WallFeatureKind = WallFeature['kind'];
 
 /**
@@ -28,6 +32,7 @@ const DEFAULT_WIDTH: Record<WallFeatureKind, Um> = {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Display names, numbered per kind by {@link featureNames}.
  */
 const KIND_NAME: Record<FeatureKind, string> = {
   door: 'Door',
@@ -41,8 +46,11 @@ const SNAP_UM = inches(1);
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * A door/window/opening/step centred on where the wall was tapped (or mid-wall), clamped so it
- * stays on the wall. Null if the wall no longer exists.
+ * Places a door, window, opening or step centred on where the wall was tapped (or mid-wall), clamped
+ * so it stays on the wall.
+ *
+ * @param at - The tap position; omit it to centre the feature on the wall.
+ * @returns The feature, or null if the wall no longer exists.
  */
 export function placeWallFeature(
   layout: Layout,
@@ -75,8 +83,10 @@ export function placeWallFeature(
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * A post at the tap, anchored to the nearest corner it lies "ahead" of, with its position
+ * Places a post at the tap, anchored to the nearest corner it lies "ahead" of. Its position is
  * expressed as the two distances Dana will measure: along that wall, and out from it.
+ *
+ * @returns The post, or null if nothing has been drawn yet.
  */
 export function placePost(layout: Layout, at: Point, id: string): PostFeature | null {
   const candidates = segments(layout.outline).map((s) => {
@@ -86,6 +96,7 @@ export function placePost(layout: Layout, at: Point, id: string): PostFeature | 
     return { s, along, out, toCorner: distance(at, s.a) };
   });
   if (!candidates.length) return null;
+
   // Prefer corners the post is in front of, so "along the wall" is a positive tape reading.
   const ahead = candidates.filter((c) => c.along >= 0);
   const best = (ahead.length ? ahead : candidates).reduce((nearest, c) =>
@@ -103,7 +114,9 @@ export function placePost(layout: Layout, at: Point, id: string): PostFeature | 
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * "Door 2", numbered per kind in the order features were added.
+ * Names every feature, e.g. "Door 2", numbered per kind in the order the features were added.
+ *
+ * @returns Names keyed by feature id.
  */
 export function featureNames(layout: Layout): Record<string, string> {
   const counts: Partial<Record<FeatureKind, number>> = {};

@@ -93,22 +93,28 @@ const CLOSURE_WARN_UM = inches(1);
  */
 export interface Slot {
   target: DimensionTarget;
+
   /** Stable key for React lists and "which slot is armed". */
   key: string;
   label: string;
+
   /** What the slot shows until measured (sketch or computed length). */
   estimateUm: Um;
   value: Um | null;
+
   /** The stored measurement with its provenance (source, device, time, who), if any. */
   dim: Dimension | null;
+
   /** Nice to have (door height, sill, post size…): never auto-armed, never blocks "ready to quote". */
   optional: boolean;
+
   /** Fine detail measured with calipers by default, and shown to 1/32" / 0.01 mm. */
   detail: boolean;
 }
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * How far off a closed outline is: within tape slop, worth a second look, or re-measure.
  */
 export type ClosureLevel = 'ok' | 'warn' | 'bad';
 
@@ -168,7 +174,8 @@ export function targetKey(target: DimensionTarget): string {
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * Every measurable slot, in walking order: drawn walls, then the closing wall.
+ * Returns every measurable slot, in walking order: drawn walls, then the closing wall, then each
+ * feature's basic measurements followed by its optional extras.
  */
 export function measureSlots(layout: Layout): Slot[] {
   const outlineSegments = segments(layout.outline);
@@ -190,8 +197,7 @@ export function measureSlots(layout: Layout): Slot[] {
     };
   });
 
-  // Then each feature's measurements, in the order the features were added: the two that fix
-  // its position and size, then its optional extras.
+  // Features come in the order they were added.
   const names = featureNames(layout);
   const featureSlots: Slot[] = Object.values(layout.features).flatMap((f) =>
     [...BASIC_FIELDS[f.kind], ...OPTIONAL_FIELDS[f.kind]].map((field) => {
@@ -231,7 +237,7 @@ export function nextUnmeasured(slots: Slot[], afterKey?: string | null): Slot | 
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * Progress counts only what a quote needs; optional extras never hold it up.
+ * Counts measured and total required slots; optional extras never hold up a quote.
  */
 export function requiredProgress(slots: Slot[]): { measured: number; total: number } {
   const required = slots.filter((s) => !s.optional);
@@ -240,7 +246,8 @@ export function requiredProgress(slots: Slot[]): { measured: number; total: numb
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * Within 1/4" is normal tape slop; up to 1" is worth a second look; beyond that, re-measure.
+ * Grades a closure error: within 1/4" is normal tape slop, up to 1" is worth a second look, and
+ * beyond that, re-measure.
  */
 export function closureLevel(errorUm: Um): ClosureLevel {
   const magnitude = Math.abs(errorUm);
@@ -251,7 +258,8 @@ export function closureLevel(errorUm: Um): ClosureLevel {
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * Closure error of a closed, closing-measured outline, or null if it cannot be judged yet.
+ * Returns the closure error of a closed outline whose closing wall is measured, or null if it cannot
+ * be judged yet.
  */
 export function closureCheck(layout: Layout): ClosureCheck | null {
   const c = closure(layout.outline);
