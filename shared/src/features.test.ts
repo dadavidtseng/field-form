@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { placePost, placeWallFeature, featureNames } from './features';
 import { featureFits, measureGuide, postPosition, wallFeatureSpan } from './geometry';
 import { measureSlots, nextUnmeasured, requiredProgress } from './measure';
-import type { Feature, Layout, PostFeature, WallFeature } from './model';
+import type { Feature, Layout, WallFeature } from './model';
 import { applyOp } from './ops';
 import { room12x10 } from './test-helpers';
 import { feet, inches } from './units';
@@ -47,7 +47,7 @@ describe('placing features', () => {
     const post = placePost(room(), tap, 'p1')!;
     expect(post.kind).toBe('post');
     const doc = add(room(), post);
-    const at = postPosition(doc, post as PostFeature)!;
+    const at = postPosition(doc, post)!;
     near(at.x, tap.x);
     near(at.y, tap.y);
   });

@@ -424,7 +424,7 @@ function signedArea(points: Point[]): number {
  * ---------------------------------------------------------------------------------------------------
  * Unit vector along a segment (ux, uy) and its left-hand normal (nx, ny).
  */
-function wallFrame(s: Segment) {
+export function wallFrame(s: Segment) {
   const length = distance(s.a, s.b) || 1;
   const ux = (s.b.x - s.a.x) / length;
   const uy = (s.b.y - s.a.y) / length;
