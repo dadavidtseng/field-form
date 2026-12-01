@@ -34,7 +34,7 @@ export function wallsFromCorners(points: Point[], newId: () => string): Wall[] {
     const w = snapWall(points[i]!, points[i + 1]!);
     walls.push({
       id: newId(),
-      turnDeg: normalizeDeg(w.headingDeg - heading),
+      turnDeg: normalizeDegrees(w.headingDeg - heading),
       length: EMPTY_DIMENSION,
       sketchUm: w.length,
     });
@@ -60,7 +60,7 @@ export function snapCorner(from: Point, raw: Point): Point {
 function snapWall(a: Point, b: Point): { headingDeg: number; length: Um } {
   const raw = toDegrees(Math.atan2(b.y - a.y, b.x - a.x));
   return {
-    headingDeg: normalizeDeg(snap(raw, SNAP_DEG)),
+    headingDeg: normalizeDegrees(snap(raw, SNAP_DEG)),
     length: Math.max(SNAP_UM, snap(distance(a, b), SNAP_UM)),
   };
 }
@@ -76,7 +76,7 @@ function snap(value: number, step: number): number {
  * ---------------------------------------------------------------------------------------------------
  * Normalises an angle to (-180, 180].
  */
-function normalizeDeg(degrees: number): number {
+function normalizeDegrees(degrees: number): number {
   const normalized = ((degrees % 360) + 360) % 360;
   return normalized > 180 ? normalized - 360 : normalized;
 }
