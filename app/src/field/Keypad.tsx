@@ -2,9 +2,13 @@ import { formatLength, parseLength, type Um } from '@field-form/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useUnitSystem } from '../state/units';
-import { TOUCH, color } from '../ui/theme';
+import { TOUCH_TARGET, COLOR } from '../ui/theme';
 
-const ROWS = [
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The keys, row by row. Marks for feet, inches and fractions sit beside the digits.
+ */
+const KEY_ROWS = [
   ['7', '8', '9', '⌫'],
   ['4', '5', '6', "'"],
   ['1', '2', '3', '"'],
@@ -16,12 +20,7 @@ const ROWS = [
  * people actually write (12' 4-3/8", 3/8", 150.5", 3760 mm) and shows how it was read before
  * it is saved, so a mistyped value is caught here rather than in the office.
  */
-export function Keypad({
-  title,
-  onSubmit,
-  onCancel,
-  fill,
-}: {
+interface KeypadProps {
   title: string;
   onSubmit: (um: Um) => void;
   onCancel: () => void;
@@ -30,15 +29,23 @@ export function Keypad({
    * instead of a bottom sheet with fixed-height keys that would not fit a short screen.
    */
   fill?: boolean;
-}) {
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Full-width keypad for numbers read off a plan or called out by a teammate. Accepts what
+ * people actually write (12' 4-3/8", 3/8", 150.5", 3760 mm) and shows how it was read before
+ * it is saved, so a mistyped value is caught here rather than in the office.
+ */
+export function Keypad({ title, onSubmit, onCancel, fill }: KeypadProps) {
   const [text, setText] = useState('');
   const system = useUnitSystem();
   // A bare number means whatever this device displays: inches in ft-in mode, mm in metric.
   const parsed = parseLength(text, system === 'metric' ? 'mm' : 'in');
 
   const press = (key: string) => {
-    if (key === '⌫') setText((t) => t.slice(0, -1));
-    else setText((t) => t + key);
+    if (key === '⌫') setText((current) => current.slice(0, -1));
+    else setText((current) => current + key);
   };
 
   return (
@@ -59,10 +66,10 @@ export function Keypad({
               : 'e.g. 12\' 4-3/8"'}
         </Text>
       </View>
-      {ROWS.map((row) => (
+      {KEY_ROWS.map((row) => (
         <View key={row.join()} style={[styles.row, fill && styles.rowFill]}>
-          {row.map((k) => (
-            <Key key={k} label={k} onPress={() => press(k)} />
+          {row.map((label) => (
+            <Key key={label} label={label} onPress={() => press(label)} />
           ))}
         </View>
       ))}
@@ -115,17 +122,17 @@ const styles = StyleSheet.create({
     bottom: 0,
     padding: 12,
     gap: 8,
-    backgroundColor: color.paper,
+    backgroundColor: COLOR.paper,
     borderTopWidth: 3,
-    borderTopColor: color.ink,
+    borderTopColor: COLOR.ink,
   },
-  title: { fontSize: 20, fontWeight: '800', color: color.ink },
-  display: { borderWidth: 2, borderColor: color.ink, borderRadius: 10, padding: 10 },
-  input: { fontSize: 32, fontWeight: '800', color: color.ink },
-  preview: { fontSize: 18, color: color.muted },
-  bad: { color: color.bad },
+  title: { fontSize: 20, fontWeight: '800', color: COLOR.ink },
+  display: { borderWidth: 2, borderColor: COLOR.ink, borderRadius: 10, padding: 10 },
+  input: { fontSize: 32, fontWeight: '800', color: COLOR.ink },
+  preview: { fontSize: 18, color: COLOR.muted },
+  bad: { color: COLOR.bad },
   // Keys stretch to their row's height; the row sets the glove-sized minimum.
-  row: { flexDirection: 'row', gap: 8, minHeight: TOUCH },
+  row: { flexDirection: 'row', gap: 8, minHeight: TOUCH_TARGET },
   fill: { top: 0, padding: 8, gap: 6 },
   displayFill: {
     flexDirection: 'row',
@@ -134,7 +141,7 @@ const styles = StyleSheet.create({
     columnGap: 10,
     paddingVertical: 4,
   },
-  caption: { width: '100%', fontSize: 14, fontWeight: '700', color: color.muted },
+  caption: { width: '100%', fontSize: 14, fontWeight: '700', color: COLOR.muted },
   inputFill: { fontSize: 24 },
   previewFill: { fontSize: 15 },
   // Rows share what height is left (about 48 dp each on a landscape phone), never below 36 dp.
@@ -143,14 +150,14 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: color.ink,
+    borderColor: COLOR.ink,
     justifyContent: 'center',
     alignItems: 'center',
   },
   wide: { flex: 2 },
-  primary: { backgroundColor: color.ink },
+  primary: { backgroundColor: COLOR.ink },
   disabled: { opacity: 0.35 },
   pressed: { opacity: 0.6 },
-  keyText: { fontSize: 26, fontWeight: '800', color: color.ink },
-  primaryText: { color: color.paper },
+  keyText: { fontSize: 26, fontWeight: '800', color: COLOR.ink },
+  primaryText: { color: COLOR.paper },
 });

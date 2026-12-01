@@ -12,7 +12,7 @@ import type { Comment, CommentTag } from '@field-form/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BigButton } from '../ui/BigButton';
-import { color } from '../ui/theme';
+import { COLOR } from '../ui/theme';
 
 /**
  * ---------------------------------------------------------------------------------------------------
@@ -100,7 +100,7 @@ export function CommentsPanel({ title, comments, onAdd, onToggle }: CommentsPane
         value={text}
         onChangeText={setText}
         placeholder="Add a note (optional)"
-        placeholderTextColor={color.muted}
+        placeholderTextColor={COLOR.muted}
         style={styles.input}
         maxLength={500}
         returnKeyType="send"
@@ -121,42 +121,42 @@ function formatTime(timestamp: number): string {
 
 const styles = StyleSheet.create({
   panel: { gap: 8 },
-  title: { fontSize: 20, fontWeight: '800', color: color.ink },
-  empty: { fontSize: 16, color: color.muted },
+  title: { fontSize: 20, fontWeight: '800', color: COLOR.ink },
+  empty: { fontSize: 16, color: COLOR.muted },
   comment: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     padding: 10,
     borderWidth: 2,
-    borderColor: color.warn,
+    borderColor: COLOR.warn,
     borderRadius: 10,
   },
-  resolved: { borderColor: color.line, opacity: 0.6 },
+  resolved: { borderColor: COLOR.line, opacity: 0.6 },
   commentMain: { flex: 1 },
-  commentText: { fontSize: 17, color: color.ink },
+  commentText: { fontSize: 17, color: COLOR.ink },
   tag: { fontWeight: '800' },
-  meta: { fontSize: 13, color: color.muted, marginTop: 2 },
+  meta: { fontSize: 13, color: COLOR.muted, marginTop: 2 },
   toggle: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderWidth: 2, borderRadius: 10 },
-  toggleText: { fontSize: 15, fontWeight: '800', color: color.ink },
+  toggleText: { fontSize: 15, fontWeight: '800', color: COLOR.ink },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tagChip: {
     minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: 24,
     borderWidth: 2,
-    borderColor: color.ink,
+    borderColor: COLOR.ink,
     justifyContent: 'center',
   },
-  tagChipActive: { backgroundColor: color.active, borderWidth: 3 },
-  tagChipText: { fontSize: 16, fontWeight: '800', color: color.ink },
+  tagChipActive: { backgroundColor: COLOR.active, borderWidth: 3 },
+  tagChipText: { fontSize: 16, fontWeight: '800', color: COLOR.ink },
   input: {
     minHeight: 48,
     borderWidth: 2,
-    borderColor: color.ink,
+    borderColor: COLOR.ink,
     borderRadius: 10,
     paddingHorizontal: 12,
     fontSize: 17,
-    color: color.ink,
+    color: COLOR.ink,
   },
 });

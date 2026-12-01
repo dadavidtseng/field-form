@@ -1,8 +1,20 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { TOUCH, color } from './theme';
+import { TOUCH_TARGET, COLOR } from './theme';
 
-/** Primary button sized for gloved hands (at least 64 dp tall). */
-export function BigButton({ label, onPress }: { label: string; onPress: () => void }) {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * What the button says and does.
+ */
+interface BigButtonProps {
+  label: string;
+  onPress: () => void;
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Primary button sized for gloved hands (at least 64 dp tall).
+ */
+export function BigButton({ label, onPress }: BigButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -16,13 +28,13 @@ export function BigButton({ label, onPress }: { label: string; onPress: () => vo
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: TOUCH,
+    minHeight: TOUCH_TARGET,
     borderRadius: 12,
-    backgroundColor: color.ink,
+    backgroundColor: COLOR.ink,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 24,
   },
   pressed: { opacity: 0.7 },
-  label: { color: color.paper, fontSize: 22, fontWeight: '700' },
+  label: { color: COLOR.paper, fontSize: 22, fontWeight: '700' },
 });

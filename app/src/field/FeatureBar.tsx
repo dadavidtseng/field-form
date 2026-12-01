@@ -1,7 +1,7 @@
 import type { WallFeatureKind } from '@field-form/shared';
 import { createContext, useContext } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { color } from '../ui/theme';
+import { COLOR } from '../ui/theme';
 
 const WALL_FEATURES: { kind: WallFeatureKind; label: string }[] = [
   { kind: 'door', label: '+ Door' },
@@ -14,20 +14,7 @@ const WALL_FEATURES: { kind: WallFeatureKind; label: string }[] = [
  * Marking features. With a wall armed, one tap adds a door/window/opening/step where the wall
  * was tapped. "+ Post" waits for a tap inside the space. With a feature armed, it can be removed.
  */
-export function FeatureBar({
-  wallArmed,
-  featureName,
-  fields,
-  placingPost,
-  misfit,
-  onAdd,
-  onPost,
-  onRemove,
-  onPickField,
-  dense = false,
-  commentLabel,
-  onComments,
-}: {
+interface FeatureBarProps {
   wallArmed: boolean;
   /** Name of the armed feature ("Door 1"), or null when a wall or nothing is armed. */
   featureName: string | null;
@@ -45,7 +32,27 @@ export function FeatureBar({
   /** "Comments (2)" for the selection, or for the whole space when nothing is selected. */
   commentLabel: string;
   onComments: () => void;
-}) {
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Marking features. With a wall armed, one tap adds a door/window/opening/step where the wall
+ * was tapped. "+ Post" waits for a tap inside the space. With a feature armed, it can be removed.
+ */
+export function FeatureBar({
+  wallArmed,
+  featureName,
+  fields,
+  placingPost,
+  misfit,
+  onAdd,
+  onPost,
+  onRemove,
+  onPickField,
+  dense = false,
+  commentLabel,
+  onComments,
+}: FeatureBarProps) {
   return (
     <DenseContext.Provider value={dense}>
       <FeatureBarBody
@@ -80,7 +87,7 @@ function FeatureBarBody({
   onPickField,
   commentLabel,
   onComments,
-}: Omit<Parameters<typeof FeatureBar>[0], 'dense'>) {
+}: Omit<FeatureBarProps, 'dense'>) {
   const dense = useContext(DenseContext);
   if (placingPost) {
     return (
@@ -92,18 +99,22 @@ function FeatureBarBody({
   }
 
   const fieldChips = featureName
-    ? fields.map((f) => (
+    ? fields.map((field) => (
         <Chip
-          key={f.key}
-          label={`${f.measured ? '✓ ' : ''}${f.label}`}
-          active={f.active}
-          onPress={() => onPickField(f.key)}
+          key={field.key}
+          label={`${field.measured ? '✓ ' : ''}${field.label}`}
+          active={field.active}
+          onPress={() => onPickField(field.key)}
         />
       ))
     : [];
   const actionChips = [
     <Chip key="comments" label={`💬 ${commentLabel}`} onPress={onComments} />,
-    ...(wallArmed ? WALL_FEATURES.map((f) => <Chip key={f.kind} label={f.label} onPress={() => onAdd(f.kind)} />) : []),
+    ...(wallArmed
+      ? WALL_FEATURES.map((feature) => (
+          <Chip key={feature.kind} label={feature.label} onPress={() => onAdd(feature.kind)} />
+        ))
+      : []),
     <Chip key="post" label="+ Post" onPress={onPost} />,
     ...(featureName ? [<Chip key="remove" label={`Remove ${featureName}`} danger onPress={onRemove} />] : []),
   ];
@@ -161,24 +172,24 @@ function Chip({
 }
 
 const styles = StyleSheet.create({
-  bar: { paddingHorizontal: 12, paddingTop: 8, gap: 6, backgroundColor: color.paper },
+  bar: { paddingHorizontal: 12, paddingTop: 8, gap: 6, backgroundColor: COLOR.paper },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   strip: { gap: 8, paddingBottom: 4 },
-  prompt: { fontSize: 18, fontWeight: '800', color: color.ink },
-  warn: { fontSize: 16, fontWeight: '800', color: color.bad },
+  prompt: { fontSize: 18, fontWeight: '800', color: COLOR.ink },
+  warn: { fontSize: 16, fontWeight: '800', color: COLOR.bad },
   chipDense: { minHeight: 44, paddingHorizontal: 12 },
   chip: {
     minHeight: 52,
     paddingHorizontal: 14,
     borderRadius: 26,
     borderWidth: 2,
-    borderColor: color.ink,
+    borderColor: COLOR.ink,
     justifyContent: 'center',
   },
-  chipText: { fontSize: 18, fontWeight: '800', color: color.ink },
+  chipText: { fontSize: 18, fontWeight: '800', color: COLOR.ink },
   chipTextDense: { fontSize: 16 },
-  danger: { borderColor: color.bad },
-  active: { backgroundColor: color.active, borderWidth: 3 },
-  dangerText: { color: color.bad },
+  danger: { borderColor: COLOR.bad },
+  active: { backgroundColor: COLOR.active, borderWidth: 3 },
+  dangerText: { color: COLOR.bad },
   pressed: { opacity: 0.6 },
 });

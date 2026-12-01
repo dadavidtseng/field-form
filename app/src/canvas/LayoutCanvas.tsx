@@ -36,7 +36,7 @@ import {
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { Pin } from '../comments/targets';
 import { useUnitSystem } from '../state/units';
-import { color } from '../ui/theme';
+import { COLOR } from '../ui/theme';
 import { buildScene, type FeatureMark, type Label } from './scene';
 
 const font = matchFont({
@@ -202,20 +202,20 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
             <Group transform={transform}>
               {draftIn.length >= 3 && (
                 // Tapping inside this ring closes the shape.
-                <Circle cx={draftIn[0]!.x} cy={draftIn[0]!.y} r={closeRingRadius} color={color.active} opacity={0.5} />
+                <Circle cx={draftIn[0]!.x} cy={draftIn[0]!.y} r={closeRingRadius} color={COLOR.active} opacity={0.5} />
               )}
               {draftIn.slice(1).map((p, i) => (
                 <Line
                   key={`l${i}`}
                   p1={draftIn[i]!}
                   p2={p}
-                  color={color.ink}
+                  color={COLOR.ink}
                   strokeWidth={wallWidth}
                   strokeCap="round"
                 />
               ))}
               {draftIn.map((p, i) => (
-                <Circle key={`c${i}`} cx={p.x} cy={p.y} r={dotRadius} color={i === 0 ? color.active : color.ink} />
+                <Circle key={`c${i}`} cx={p.x} cy={p.y} r={dotRadius} color={i === 0 ? COLOR.active : COLOR.ink} />
               ))}
             </Group>
           )}
@@ -228,7 +228,7 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
                       <Line
                         p1={wall.a}
                         p2={wall.b}
-                        color={color.active}
+                        color={COLOR.active}
                         strokeWidth={highlightWidth}
                         strokeCap="round"
                       />
@@ -236,7 +236,7 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
                     <Line
                       p1={wall.a}
                       p2={wall.b}
-                      color={wall.measured ? color.ink : color.muted}
+                      color={wall.measured ? COLOR.ink : COLOR.muted}
                       strokeWidth={wallWidth}
                       strokeCap="round"
                     >
@@ -297,10 +297,10 @@ function FeatureShape({ mark, selected, widths }: { mark: FeatureMark; selected:
             y={mark.a.y - half - 3}
             width={mark.size + 6}
             height={mark.size + 6}
-            color={color.active}
+            color={COLOR.active}
           />
         )}
-        <Rect x={mark.a.x - half} y={mark.a.y - half} width={mark.size} height={mark.size} color={color.ink} />
+        <Rect x={mark.a.x - half} y={mark.a.y - half} width={mark.size} height={mark.size} color={COLOR.ink} />
       </Group>
     );
   }
@@ -312,7 +312,7 @@ function FeatureShape({ mark, selected, widths }: { mark: FeatureMark; selected:
     x: from.x + direction.x * distance,
     y: from.y + direction.y * distance,
   });
-  const ink = { color: color.ink, strokeWidth: widths.thin } as const;
+  const ink = { color: COLOR.ink, strokeWidth: widths.thin } as const;
   // Jambs: short ticks across the wall at both edges of the opening.
   const jambs = (
     <>
@@ -324,9 +324,9 @@ function FeatureShape({ mark, selected, widths }: { mark: FeatureMark; selected:
   return (
     <Group>
       {selected && (
-        <Line p1={mark.a} p2={mark.b} color={color.active} strokeWidth={widths.highlight} strokeCap="round" />
+        <Line p1={mark.a} p2={mark.b} color={COLOR.active} strokeWidth={widths.highlight} strokeCap="round" />
       )}
-      <Line p1={mark.a} p2={mark.b} color={color.paper} strokeWidth={widths.gap} />
+      <Line p1={mark.a} p2={mark.b} color={COLOR.paper} strokeWidth={widths.gap} />
       {mark.kind === 'door' && (
         <>
           {jambs}
@@ -421,8 +421,8 @@ function WallLabel({
   const backdrop = useMemo(() => Skia.XYWHRect(-4, -18, width + 8, 24), [width]);
   return (
     <Group transform={transform}>
-      <Rect rect={backdrop} color={color.paper} opacity={0.85} />
-      <Text x={0} y={0} text={label.text} font={font} color={color.ink} />
+      <Rect rect={backdrop} color={COLOR.paper} opacity={0.85} />
+      <Text x={0} y={0} text={label.text} font={font} color={COLOR.ink} />
     </Group>
   );
 }
@@ -477,16 +477,16 @@ function GuideShape({
     <Group>
       {hasOffset && (
         <>
-          <Line p1={aOnWall} p2={a} color={color.guide} strokeWidth={2} />
-          <Line p1={bOnWall} p2={b} color={color.guide} strokeWidth={2} />
+          <Line p1={aOnWall} p2={a} color={COLOR.guide} strokeWidth={2} />
+          <Line p1={bOnWall} p2={b} color={COLOR.guide} strokeWidth={2} />
         </>
       )}
-      <Line p1={a} p2={b} color={color.guide} strokeWidth={4} strokeCap="round" />
-      <Circle cx={aX} cy={aY} r={6} color={color.guide} />
-      <Circle cx={bX} cy={bY} r={6} color={color.guide} />
+      <Line p1={a} p2={b} color={COLOR.guide} strokeWidth={4} strokeCap="round" />
+      <Circle cx={aX} cy={aY} r={6} color={COLOR.guide} />
+      <Circle cx={bX} cy={bY} r={6} color={COLOR.guide} />
       {/* The corner the distance is measured from: small, so it never hides a feature's end. */}
-      <Circle cx={cX} cy={cY} r={CORNER_RADIUS_PX} color={color.active} />
-      <Circle cx={cX} cy={cY} r={CORNER_RADIUS_PX} color={color.ink} style="stroke" strokeWidth={2} />
+      <Circle cx={cX} cy={cY} r={CORNER_RADIUS_PX} color={COLOR.active} />
+      <Circle cx={cX} cy={cY} r={CORNER_RADIUS_PX} color={COLOR.ink} style="stroke" strokeWidth={2} />
     </Group>
   );
 }
@@ -522,14 +522,14 @@ function PinBadge({
   ]);
   return (
     <Group transform={transform}>
-      <Circle cx={0} cy={0} r={PIN_RADIUS_PX} color={color.warn} />
-      <Circle cx={0} cy={0} r={PIN_RADIUS_PX} color={color.ink} style="stroke" strokeWidth={2} />
-      <Text x={-width / 2} y={6} text={label} font={font} color={color.paper} />
+      <Circle cx={0} cy={0} r={PIN_RADIUS_PX} color={COLOR.warn} />
+      <Circle cx={0} cy={0} r={PIN_RADIUS_PX} color={COLOR.ink} style="stroke" strokeWidth={2} />
+      <Text x={-width / 2} y={6} text={label} font={font} color={COLOR.paper} />
     </Group>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.paper },
+  root: { flex: 1, backgroundColor: COLOR.paper },
   canvas: { flex: 1 },
 });
