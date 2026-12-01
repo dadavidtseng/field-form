@@ -21,7 +21,11 @@ export interface CommitStore {
   layoutIds(): string[];
 }
 
-interface Row {
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One row of the `commits` table.
+ */
+interface CommitRow {
   layout_id: string;
   seq: number;
   op_id: string;
@@ -30,16 +34,12 @@ interface Row {
   at: number;
 }
 
-const toCommit = (r: Row): StoredCommit => ({
-  layoutId: r.layout_id,
-  seq: r.seq,
-  opId: r.op_id,
-  clientId: r.client_id,
-  op: JSON.parse(r.op) as Op,
-  at: r.at,
-});
-
-/** `path` may be ':memory:' for tests. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Opens (and creates if needed) a SQLite commit store.
+ *
+ * @param path - Database file, or `':memory:'` for tests.
+ */
 export function openSqliteStore(path: string): CommitStore {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
@@ -55,23 +55,38 @@ export function openSqliteStore(path: string): CommitStore {
       PRIMARY KEY (layout_id, seq)
     );
   `);
-  const sinceStmt = db.prepare('SELECT * FROM commits WHERE layout_id = ? AND seq > ? ORDER BY seq');
-  const byOpIdStmt = db.prepare('SELECT * FROM commits WHERE op_id = ?');
-  const insertStmt = db.prepare(
+  const selectSince = db.prepare('SELECT * FROM commits WHERE layout_id = ? AND seq > ? ORDER BY seq');
+  const selectByOpId = db.prepare('SELECT * FROM commits WHERE op_id = ?');
+  const insertCommit = db.prepare(
     'INSERT INTO commits (layout_id, seq, op_id, client_id, op, at) VALUES (?, ?, ?, ?, ?, ?)',
   );
-  const layoutIdsStmt = db.prepare('SELECT DISTINCT layout_id FROM commits');
+  const selectLayoutIds = db.prepare('SELECT DISTINCT layout_id FROM commits');
 
   return {
-    since: (layoutId, afterSeq) => (sinceStmt.all(layoutId, afterSeq) as unknown as Row[]).map(toCommit),
+    since: (layoutId, afterSeq) => (selectSince.all(layoutId, afterSeq) as unknown as CommitRow[]).map(toCommit),
     byOpId: (opId) => {
-      const row = byOpIdStmt.get(opId) as unknown as Row | undefined;
+      const row = selectByOpId.get(opId) as unknown as CommitRow | undefined;
       return row ? toCommit(row) : undefined;
     },
     // A single INSERT is atomic; the (layout_id, seq) key and UNIQUE op_id reject duplicates.
-    append: (c) => {
-      insertStmt.run(c.layoutId, c.seq, c.opId, c.clientId, JSON.stringify(c.op), c.at);
+    append: (commit) => {
+      insertCommit.run(commit.layoutId, commit.seq, commit.opId, commit.clientId, JSON.stringify(commit.op), commit.at);
     },
-    layoutIds: () => (layoutIdsStmt.all() as unknown as { layout_id: string }[]).map((r) => r.layout_id),
+    layoutIds: () => (selectLayoutIds.all() as unknown as { layout_id: string }[]).map((row) => row.layout_id),
+  };
+}
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Converts a database row back into a commit.
+ */
+function toCommit(row: CommitRow): StoredCommit {
+  return {
+    layoutId: row.layout_id,
+    seq: row.seq,
+    opId: row.op_id,
+    clientId: row.client_id,
+    op: JSON.parse(row.op) as Op,
+    at: row.at,
   };
 }
