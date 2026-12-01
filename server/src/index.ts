@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * index.ts
+ *
+ * Entry point: opens the commit store, serves the hub over WebSocket and answers `/health`.
+ *
+ * @module server/index
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';

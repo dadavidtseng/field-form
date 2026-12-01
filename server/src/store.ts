@@ -1,23 +1,48 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * store.ts
+ *
+ * The commit log: an append-only list of committed ops per layout, stored in SQLite.
+ *
+ * @module server/store
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Op } from '@field-form/shared';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One committed op, as stored. The wire `commit` message is this plus its `type`.
+ */
 export interface StoredCommit {
   layoutId: string;
   seq: number;
   opId: string;
   clientId: string;
   op: Op;
+
+  /** When the server committed it, in milliseconds since the Unix epoch. */
   at: number;
 }
 
-/** Storage seam: moving from SQLite to Postgres means one new implementation of this interface. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Storage seam: moving from SQLite to Postgres means one new implementation of this interface.
+ */
 export interface CommitStore {
+  /** Returns a layout's commits after `afterSeq`, in seq order. */
   since(layoutId: string, afterSeq: number): StoredCommit[];
+
+  /** Returns the commit for an op id, if that op was already committed. */
   byOpId(opId: string): StoredCommit | undefined;
+
+  /** Persists a commit; throws if its seq or op id is already taken. */
   append(commit: StoredCommit): void;
-  /** Every layout that has at least one commit. */
+
+  /** Returns every layout that has at least one commit. */
   layoutIds(): string[];
 }
 

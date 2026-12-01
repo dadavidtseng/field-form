@@ -1,3 +1,15 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * hub.ts
+ *
+ * Transport-independent sync logic: validates, orders, persists and broadcasts edits, and keeps every
+ * list screen up to date. The WebSocket layer only moves strings in and out, so every rule is
+ * testable without sockets.
+ *
+ * @module server/hub
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import {
   ClientMsg,
   OpError,
@@ -12,7 +24,16 @@ import {
 } from '@field-form/shared';
 import type { CommitStore, StoredCommit } from './store';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Sends one message to one connected client.
+ */
 type Send = (msg: ServerMsg) => void;
+
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Writes one line to the server log.
+ */
 type Log = (line: string) => void;
 
 type HelloMsg = Extract<ClientMsg, { type: 'hello' }>;
@@ -49,9 +70,8 @@ interface LayoutState {
 }
 
 /**
- * Transport-independent sync logic: validates, orders, persists and broadcasts edits,
- * and keeps every list screen up to date. The WebSocket layer only moves strings in
- * and out, so every rule is testable without sockets.
+ * ---------------------------------------------------------------------------------------------------
+ * Validates, orders, persists and broadcasts edits for every layout.
  */
 export class Hub {
   private readonly subscribers = new Set<Subscriber>();
@@ -197,7 +217,7 @@ export class Hub {
   }
 
   /**
-   * Tell everyone on a space how many field and office devices have it open (any number of each).
+   * Tells everyone on a space how many field and office devices have it open (any number of each).
    * Counted by client id, so one device with two connections still counts once.
    */
   private broadcastPresence(layoutId: string): void {
@@ -211,6 +231,7 @@ export class Hub {
     for (const s of onLayout) s.send(msg);
   }
 
+  /** Sends the current layout list to every client watching it. */
   private broadcastIndex(): void {
     if (this.indexWatchers.size === 0) return;
     const msg = this.buildIndex();
