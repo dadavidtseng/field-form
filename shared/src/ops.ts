@@ -32,6 +32,10 @@ import {
  */
 const Name = z.string().trim().min(1).max(120);
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Every op except `batch`, one schema per kind of change.
+ */
 const baseOps = [
   z.object({ t: z.literal('layout.create'), name: Name, kind: LayoutKind }),
   z.object({ t: z.literal('layout.rename'), name: Name }),
@@ -54,6 +58,10 @@ const baseOps = [
   z.object({ t: z.literal('comment.remove'), id: Id }),
 ] as const;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One change that is not a batch. A batch holds only these, so batches never nest.
+ */
 export const BaseOp = z.discriminatedUnion('t', [...baseOps]);
 export type BaseOp = z.infer<typeof BaseOp>;
 
@@ -81,6 +89,7 @@ export class OpError extends Error {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * The result of applying an op, with the op that undoes it.
  */
 export interface Applied {
   doc: LayoutDoc;
@@ -90,6 +99,9 @@ export interface Applied {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Applies an op to a document and returns the new document with the op that undoes it.
+ *
+ * @remarks
  * Pure: never mutates `doc`. Throws OpError on a failed precondition, in which case the
  * caller still holds the untouched previous document, which is what makes batches atomic.
  */
@@ -114,11 +126,14 @@ export function applyWithInverse(doc: LayoutDoc, op: Op): Applied {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Applies an op and returns only the new document; see {@link applyWithInverse}.
  */
 export const applyOp = (doc: LayoutDoc, op: Op): LayoutDoc => applyWithInverse(doc, op).doc;
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * The result of applying one non-batch op. Its inverse may take several ops, e.g. a removed wall
+ * and the features and comments that went with it.
  */
 interface BaseApplied {
   doc: Layout;
@@ -127,6 +142,7 @@ interface BaseApplied {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Applies one non-batch op, checking its preconditions first.
  */
 function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
   if (op.t === 'layout.create') {
@@ -280,6 +296,7 @@ function applyBase(doc: LayoutDoc, op: BaseOp): BaseApplied {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Returns a copy of the layout with part of its outline replaced.
  */
 function withOutline(doc: Layout, patch: Partial<Layout['outline']>): Layout {
   return { ...doc, outline: { ...doc.outline, ...patch } };
@@ -295,6 +312,7 @@ function hasWall(doc: Layout, id: string): boolean {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Returns a drawn wall by id, or throws OpError. The closing wall is not a drawn wall.
  */
 function findWall(doc: Layout, id: string): Wall {
   const wall = doc.outline.walls.find((w) => w.id === id);
@@ -348,6 +366,7 @@ function detachComments(doc: Layout, wallId: string | null, features: Feature[])
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Returns a feature by id after checking it has a field of that name, or throws OpError.
  */
 function findFeatureWithField(doc: Layout, featureId: string, field: string): Feature {
   const f = doc.features[featureId];
@@ -360,6 +379,7 @@ function findFeatureWithField(doc: Layout, featureId: string, field: string): Fe
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Returns the dimension stored at a target, so `dimension.set` can record what to restore.
  */
 function readDimension(doc: Layout, target: DimensionTarget): Dimension {
   switch (target.kind) {
@@ -377,6 +397,7 @@ function readDimension(doc: Layout, target: DimensionTarget): Dimension {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Returns a copy of the layout with the dimension at a target replaced.
  */
 function writeDimension(doc: Layout, target: DimensionTarget, dim: Dimension): Layout {
   switch (target.kind) {

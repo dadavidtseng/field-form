@@ -1,37 +1,73 @@
-// Client sync state machine. The server orders every edit; the client shows
-// `confirmed` (server commits) with its own unacknowledged `pending` edits on top.
-// Pure and generic over the document and op types, so it is unit-testable
-// without a socket and unchanged as the domain grows.
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * sync-state.ts
+ *
+ * Client sync state machine. The server orders every edit; the client shows `confirmed` (server
+ * commits) with its own unacknowledged `pending` edits on top.
+ *
+ * Pure and generic over the document and op types, so it is unit-testable without a socket and
+ * unchanged as the domain grows.
+ *
+ * @module shared/sync-state
+ * ---------------------------------------------------------------------------------------------------
+ */
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Applies one op to a document, throwing if it no longer applies.
+ */
 export type Apply<D, O> = (doc: D, op: O) => D;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A local op waiting for the server, tagged with the id the server echoes back.
+ */
 export interface Pending<O> {
   opId: string;
   op: O;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Everything the client knows about one document.
+ */
 export interface SyncState<D, O> {
   /** Document built only from server commits, in seq order. */
   confirmed: D;
+
   /** Highest seq applied to `confirmed`. */
   lastSeq: number;
+
   /** Local ops not yet committed, in submission order. */
   pending: Pending<O>[];
+
   /** What the user sees: `confirmed` with `pending` re-applied on top. */
   view: D;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A pending op that was given up, and why.
+ */
 export interface Dropped<O> extends Pending<O> {
   reason: string;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The new state after an event, plus any pending ops it dropped.
+ */
 export interface Transition<D, O> {
   state: SyncState<D, O>;
+
   /** Pending ops removed because they were rejected or now fail. Never silent: callers must surface these. */
   dropped: Dropped<O>[];
 }
 
-/** A commit arrived with seq > lastSeq + 1: ops are missing, so the client must reconnect and replay. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A commit arrived with seq > lastSeq + 1: ops are missing, so the client must reconnect and replay.
+ */
 export class SyncGapError extends Error {
   constructor(expected: number, got: number) {
     super(`Expected seq ${expected}, got ${got}`);
@@ -39,14 +75,22 @@ export class SyncGapError extends Error {
   }
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the state for a document the client has never synced: nothing confirmed beyond it,
+ * nothing pending.
+ */
 export function initialState<D, O>(doc: D): SyncState<D, O> {
   return { confirmed: doc, lastSeq: 0, pending: [], view: doc };
 }
 
 /**
- * Rebuild the state saved on the device (after an app restart): the confirmed document, its
- * `lastSeq`, and the edits not yet acknowledged. The view is recomputed, never trusted from
- * storage, and any pending edit that no longer applies is dropped and reported.
+ * ---------------------------------------------------------------------------------------------------
+ * Rebuilds the state saved on the device (after an app restart): the confirmed document, its
+ * `lastSeq`, and the edits not yet acknowledged.
+ *
+ * @remarks The view is recomputed, never trusted from storage, and any pending edit that no longer
+ * applies is dropped and reported.
  */
 export function restoreState<D, O>(
   confirmed: D,
@@ -66,7 +110,15 @@ export function submitLocal<D, O>(state: SyncState<D, O>, local: Pending<O>, app
   return { ...state, pending: [...state.pending, local], view };
 }
 
-/** Rules 1–4 of the commit contract. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Applies a commit from the server and rebuilds the view on top of it.
+ *
+ * @remarks
+ * A commit already applied is ignored, so replays are safe. A commit that skips a seq throws
+ * {@link SyncGapError}. If the commit is one of our own pending ops, it leaves `pending`, because
+ * the commit is its acknowledgement.
+ */
 export function receiveCommit<D, O>(
   state: SyncState<D, O>,
   commit: { seq: number; opId: string; op: O },
@@ -81,7 +133,10 @@ export function receiveCommit<D, O>(
   return rebuild({ ...state, confirmed, lastSeq: commit.seq, pending }, apply);
 }
 
-/** Remove a rejected op, then drop any pending op that depended on it. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Removes a rejected op, then drops any pending op that depended on it.
+ */
 export function receiveReject<D, O>(
   state: SyncState<D, O>,
   rejection: { opId: string; message: string },

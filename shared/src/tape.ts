@@ -12,15 +12,25 @@
 import type { MeasurementSource } from './model';
 import { inches, type Um } from './units';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One value sent by a measuring device.
+ */
 export interface Reading {
   value: Um;
   source: Exclude<MeasurementSource, 'manual'>;
 
   /** Name of the device that sent it, e.g. "Simulated tape". */
   device: string;
+
+  /** When it was taken, in milliseconds since the Unix epoch. */
   at: number;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Anything that produces readings: a simulator today, a Bluetooth tape later.
+ */
 export interface ReadingSource {
   readonly device: string;
 
@@ -29,17 +39,19 @@ export interface ReadingSource {
 }
 
 /**
- * Stands in for the button on a Bluetooth tape. `press(value)` emits that reading, optionally
- * with up to ±1/8" of error. The error is seeded, so a demo or test replays identically.
+ * ---------------------------------------------------------------------------------------------------
+ * What differs between simulated devices: how they label readings and how fine their error is.
  */
-/** What differs between simulated devices: how they label readings and how fine their error is. */
 interface DeviceSpec {
   source: Reading['source'];
   device: string;
+
   /** Largest error, in whole steps. */
   maxErrorSteps: number;
+
   /** Converts a whole number of error steps to µm (counted in steps first, so it never drifts). */
   stepsToUm: (steps: number) => Um;
+
   /** The device's display resolution: readings are rounded to it. */
   resolutionUm: Um;
 }
@@ -61,6 +73,7 @@ const CALIPER_SPEC: DeviceSpec = {
 };
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * Stands in for a Bluetooth measuring tool's button. `press(value)` emits that reading, optionally
  * with a small error. The error is seeded, so a demo or test replays identically.
  */
@@ -83,6 +96,11 @@ export class SimulatedDevice implements ReadingSource {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Emits a reading of `value`, rounded to the device's resolution.
+   *
+   * @param realisticError - Adds a seeded error within the device's range, as a real tool would.
+   */
   press(value: Um, realisticError = false): Reading {
     let measured = Math.round(value / this.spec.resolutionUm) * this.spec.resolutionUm;
     if (realisticError) {
@@ -94,20 +112,26 @@ export class SimulatedDevice implements ReadingSource {
     return reading;
   }
 
-  /** Restart the error sequence, e.g. before recording a demo. */
+  /** Restarts the error sequence, e.g. before recording a demo. */
   reset(): void {
     this.random = mulberry32(this.seed);
   }
 }
 
-/** A tape measure: up to ±1/8" of error. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * A tape measure: up to ±1/8" of error.
+ */
 export class SimulatedTape extends SimulatedDevice {
   constructor(seed = 42, now: () => number = Date.now) {
     super(TAPE_SPEC, seed, now);
   }
 }
 
-/** Calipers for fine detail: 0.01 mm resolution, up to ±0.05 mm of error. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Calipers for fine detail: 0.01 mm resolution, up to ±0.05 mm of error.
+ */
 export class SimulatedCaliper extends SimulatedDevice {
   constructor(seed = 7, now: () => number = Date.now) {
     super(CALIPER_SPEC, seed, now);
