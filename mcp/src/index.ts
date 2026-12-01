@@ -4,42 +4,51 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { CommentTag, SYNC_PORT, type Op } from '@field-form/shared';
 import { z } from 'zod';
 import { describeSpace, findSpace, resolveTarget } from './describe';
-import { FieldFormClient } from './syncClient';
+import { FieldFormClient } from './sync-client';
 
-// Field Form for Claude, over stdio. Read-heavy by design: Claude joins as one more office
-// device, so it can read every space and leave comments for the crew, and the sync server
-// refuses anything else (geometry, measurements, renames, deletes) exactly as it does for Marcus.
-// stdout carries the protocol: log to stderr only.
+const syncUrl = process.env.FIELD_FORM_SYNC_URL ?? `ws://localhost:${SYNC_PORT}`;
+const client = new FieldFormClient(syncUrl);
 
-const url = process.env.FIELD_FORM_SYNC_URL ?? `ws://localhost:${SYNC_PORT}`;
-const ff = new FieldFormClient(url);
-
-const text = (value: unknown) => ({
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Wraps a value as a tool result Claude reads as text; objects become indented JSON.
+ */
+const textResult = (value: unknown) => ({
   content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
 });
-const fail = (message: string) => ({ ...text(message), isError: true });
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Wraps a message as a tool error, so Claude knows the call failed.
+ */
+const errorResult = (message: string) => ({ ...textResult(message), isError: true });
 
 /** Run a tool body, turning thrown errors into a tool error Claude can read and act on. */
 const guarded =
-  <A>(body: (args: A) => Promise<ReturnType<typeof text>>) =>
+  <A>(body: (args: A) => Promise<ReturnType<typeof textResult>>) =>
   async (args: A) => {
     try {
       return await body(args);
-    } catch (e) {
-      return fail(e instanceof Error ? e.message : String(e));
+    } catch (error) {
+      return errorResult(error instanceof Error ? error.message : String(error));
     }
   };
 
 async function openSpace(space: string) {
-  const summary = findSpace(await ff.listSpaces(), space);
-  const layout = await ff.loadSpace(summary.id);
+  const summary = findSpace(await client.listSpaces(), space);
+  const layout = await client.loadSpace(summary.id);
   if (!layout) throw new Error(`Space "${summary.name}" has no content yet.`);
   return { summary, layout };
 }
 
-async function submit(layoutId: string, op: Op, done: string) {
-  const result = await ff.submit(layoutId, op);
-  return result.ok ? text(done) : fail(`The sync server refused it (${result.code}): ${result.message}`);
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Submits one op and reports the server's verdict.
+ *
+ * @param done - The message to return when the server commits it.
+ */
+async function submitOp(layoutId: string, op: Op, done: string) {
+  const result = await client.submit(layoutId, op);
+  return result.ok ? textResult(done) : errorResult(`The sync server refused it (${result.code}): ${result.message}`);
 }
 
 const server = new McpServer({ name: 'field-form', version: '0.1.0' });
@@ -53,9 +62,9 @@ server.registerTool(
     inputSchema: z.object({}),
   },
   guarded(async () => {
-    const spaces = await ff.listSpaces();
-    if (spaces.length === 0) return text('No spaces yet. The field crew creates them in the app.');
-    return text(
+    const spaces = await client.listSpaces();
+    if (spaces.length === 0) return textResult('No spaces yet. The field crew creates them in the app.');
+    return textResult(
       spaces.map((s) => ({
         id: s.id,
         name: s.name,
@@ -83,7 +92,7 @@ server.registerTool(
   },
   guarded(async ({ space, units }) => {
     const { summary, layout } = await openSpace(space);
-    return text({ id: summary.id, live: summary.live, ...describeSpace(layout, units) });
+    return textResult({ id: summary.id, live: summary.live, ...describeSpace(layout, units) });
   }),
 );
 
@@ -106,16 +115,24 @@ server.registerTool(
       text: z.string().max(500).optional(),
     }),
   },
-  guarded(async ({ space, on, tag, text: body }) => {
-    if (!tag && !body?.trim()) return fail('A comment needs a tag, some text, or both.');
+  guarded(async ({ space, on, tag, text: commentText }) => {
+    if (!tag && !commentText?.trim()) return errorResult('A comment needs a tag, some text, or both.');
     const { summary, layout } = await openSpace(space);
     const target = resolveTarget(layout, on);
     const id = randomUUID();
     const op: Op = {
       t: 'comment.add',
-      comment: { id, target, tag, text: body?.trim() || undefined, by: 'office', at: Date.now(), resolved: false },
+      comment: {
+        id,
+        target,
+        tag,
+        text: commentText?.trim() || undefined,
+        by: 'office',
+        at: Date.now(),
+        resolved: false,
+      },
     };
-    return submit(summary.id, op, `Comment ${id} added to "${summary.name}" (${on ?? 'whole space'}).`);
+    return submitOp(summary.id, op, `Comment ${id} added to "${summary.name}" (${on ?? 'whole space'}).`);
   }),
 );
 
@@ -131,11 +148,11 @@ server.registerTool(
   },
   guarded(async ({ space, commentId, resolved }) => {
     const { summary, layout } = await openSpace(space);
-    if (!layout.comments?.[commentId]) return fail(`No comment ${commentId} in "${summary.name}".`);
+    if (!layout.comments?.[commentId]) return errorResult(`No comment ${commentId} in "${summary.name}".`);
     const op: Op = { t: 'comment.resolve', id: commentId, resolved };
-    return submit(summary.id, op, `Comment ${commentId} ${resolved ? 'resolved' : 'reopened'}.`);
+    return submitOp(summary.id, op, `Comment ${commentId} ${resolved ? 'resolved' : 'reopened'}.`);
   }),
 );
 
 await server.connect(new StdioServerTransport());
-console.error(`field-form MCP server ready (sync server ${url})`);
+console.error(`field-form MCP server ready (sync server ${syncUrl})`);
