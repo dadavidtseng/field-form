@@ -1,18 +1,38 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * follow.ts
+ *
+ * "Follow field" for the office: open whatever layout the field is working on.
+ *
+ * @module app/state/follow
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { LayoutSummary } from '@field-form/shared';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Whether the office follows the field, and what it has followed or is showing.
+ */
 interface FollowState {
   /** Office opens whatever layout the field is working on. On by default. */
   follow: boolean;
+
   /** The last live layout we jumped to, so going back to the list doesn't bounce straight in again. */
   lastFollowedId: string | null;
+
   /** The space an office screen is showing right now, if any. */
   viewingId: string | null;
   setFollow(follow: boolean): void;
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The office's follow setting, shared by the list and space screens.
+ */
 export const useFollowStore = create<FollowState>((set) => ({
   follow: true,
   lastFollowedId: null,
@@ -21,7 +41,8 @@ export const useFollowStore = create<FollowState>((set) => ({
 }));
 
 /**
- * "Follow field": when a field device opens a different layout, take the office there.
+ * ---------------------------------------------------------------------------------------------------
+ * "Follow field": when a field device opens a different layout, takes the office there.
  * Only reacts to a *new* live layout, so Marcus can leave one without being pulled back in.
  */
 export function useFollowField(layouts: LayoutSummary[], currentId: string | null) {

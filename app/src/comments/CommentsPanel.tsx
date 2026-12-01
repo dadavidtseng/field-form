@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * CommentsPanel.tsx
+ *
+ * The comment thread for one target, with one-tap tags for gloved hands.
+ *
+ * @module app/comments/CommentsPanel
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import type { Comment, CommentTag } from '@field-form/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -16,13 +26,17 @@ const TAG_LABEL: Record<CommentTag, string> = {
 };
 
 /**
- * Two-way notes pinned to one wall, feature or the whole space. A tag is one tap (gloves);
- * text is optional. Either side can resolve or reopen, and comments never change geometry.
+ * ---------------------------------------------------------------------------------------------------
+ * What the panel shows, and what it reports back.
  */
 interface CommentsPanelProps {
   title: string;
   comments: Comment[];
+
+  /** A new comment: a tag, some text, or both. */
   onAdd: (tag: CommentTag | undefined, text: string | undefined) => void;
+
+  /** Resolve or reopen a comment. */
   onToggle: (id: string, resolved: boolean) => void;
 }
 

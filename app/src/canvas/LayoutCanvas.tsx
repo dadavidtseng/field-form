@@ -2,6 +2,9 @@
  * ---------------------------------------------------------------------------------------------------
  * LayoutCanvas.tsx
  *
+ * The one renderer both screens share: walls, features, the sketch in progress, the measuring guide,
+ * length labels and comment pins, with pan, pinch and tap.
+ *
  * @module app/canvas/LayoutCanvas
  * ---------------------------------------------------------------------------------------------------
  */
@@ -76,6 +79,7 @@ const EMPTY_FRAME = { minX: -feet(10), minY: -feet(10), maxX: feet(10), maxY: fe
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * What a screen passes to the canvas. Positions are world µm, y up.
  */
 interface LayoutCanvasProps {
   layout: Layout | null;
@@ -110,7 +114,6 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
 
   const system = useUnitSystem();
   const scene = useMemo(() => (layout ? buildScene(layout, system) : null), [layout, system]);
-  // An empty layout frames a 20' square around the origin, so the first sketch taps have room.
   const box = useMemo(() => (layout && bounds(layout)) || EMPTY_FRAME, [layout]);
   const draftIn = useMemo(() => (draft ?? []).map((p) => ({ x: p.x / UM_PER_INCH, y: p.y / UM_PER_INCH })), [draft]);
 
@@ -270,6 +273,7 @@ export function LayoutCanvas({ layout, selectedId, flashIds, onTap, draft, guide
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Screen-constant stroke widths, already divided by the current scale.
  */
 interface Widths {
   thin: SharedValue<number>;
@@ -377,6 +381,7 @@ function swingArc(hinge: Point, inward: Point, along: Point, radius: number) {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Outline of a landing drawn outside the wall, from one edge of the step to the other.
  */
 function stepOutline(a: Point, b: Point, inward: Point) {
   const out = { x: -inward.x * STEP_DEPTH_IN, y: -inward.y * STEP_DEPTH_IN };

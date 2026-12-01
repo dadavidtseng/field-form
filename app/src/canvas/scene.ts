@@ -31,34 +31,42 @@ const DEFAULT_POST_IN = 4;
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * One wall to draw, in inches.
  */
 export interface WallLine {
   id: string;
   a: Point;
   b: Point;
+
+  /** Measured walls are drawn solid; sketched ones dashed. */
   measured: boolean;
 }
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * One feature to draw, in inches. A post has `a` equal to `b`, at its centre.
  */
 export interface FeatureMark {
   id: string;
   kind: FeatureKind;
   a: Point;
   b: Point;
+
   /** Unit normal pointing into the space (doors swing in, steps go out). */
   inward: Point;
+
   /** Post side length, inches. */
   size: number;
 }
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * One wall's length label.
  */
 export interface Label {
   key: string;
   at: Point;
+
   /** Unit normal (world) to push the label off the line, away from the space. */
   offset: Point;
   text: string;
@@ -66,6 +74,7 @@ export interface Label {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Everything the canvas draws for one layout.
  */
 export interface Scene {
   walls: WallLine[];
@@ -75,6 +84,8 @@ export interface Scene {
 
 /**
  * ---------------------------------------------------------------------------------------------------
+ * Builds the walls, features and length labels to draw for a layout. A `~` before a label marks a
+ * sketch estimate.
  */
 export function buildScene(layout: Layout, system: UnitSystem = 'imperial'): Scene {
   const outlineSegments = segments(layout.outline);

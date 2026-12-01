@@ -2,6 +2,9 @@
  * ---------------------------------------------------------------------------------------------------
  * targets.ts
  *
+ * What comments are pinned to: the target for the current selection, the comments on a target, and
+ * where to draw each open-comment badge.
+ *
  * @module app/comments/targets
  * ---------------------------------------------------------------------------------------------------
  */
@@ -103,7 +106,7 @@ export function pinsFor(layout: Layout): Pin[] {
 
 /**
  * ---------------------------------------------------------------------------------------------------
- * Posts are already inside the space, so their badge simply sits up and to the right.
+ * Returns whether two comment targets point at the same wall, feature, or the whole space.
  */
 function sameTarget(a: CommentTarget, b: CommentTarget): boolean {
   if (a === null || b === null) return a === b;

@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * units.ts
+ *
+ * This device's choice of display units, remembered between launches.
+ *
+ * @module app/state/units
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import type { UnitSystem } from '@field-form/shared';
 import Storage from 'expo-sqlite/kv-store';
 import { create } from 'zustand';
@@ -5,6 +15,7 @@ import { create } from 'zustand';
 const STORAGE_KEY = 'unitSystem';
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * Display units for this device, remembered between launches. Display only: every value is
  * stored in µm, so switching never changes data and the other device can use the other system.
  */
