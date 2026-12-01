@@ -1,10 +1,24 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * useChangeFlash.ts
+ *
+ * Briefly highlights what the field just changed, on the office screen.
+ *
+ * @module app/office/useChangeFlash
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import type { Layout } from '@field-form/shared';
 import { useEffect, useState } from 'react';
 
 const FLASH_MS = 1200;
 const NO_IDS: ReadonlySet<string> = new Set();
 
-/** Ids of walls and features that just changed, cleared after a moment. The first load flashes nothing. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Returns the ids of walls and features that just changed, cleared after a moment. The first load
+ * flashes nothing.
+ */
 export function useChangeFlash(layout: Layout | null): ReadonlySet<string> {
   const [previous, setPrevious] = useState(layout);
   const [flash, setFlash] = useState<ReadonlySet<string>>(NO_IDS);

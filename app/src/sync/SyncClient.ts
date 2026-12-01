@@ -49,8 +49,10 @@ export interface SyncSnapshot {
   pendingCount: number;
   lastSeq: number;
   canUndo: boolean;
+
   /** How many devices of each role have this space open, this one included. */
   presence: { field: number; office: number };
+
   /** Explanation of the latest dropped edit. Always reported, so Dana knows to redo it. */
   notice: string | null;
 }

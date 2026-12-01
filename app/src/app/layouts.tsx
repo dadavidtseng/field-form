@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * layouts.tsx
+ *
+ * The list of spaces, for both roles.
+ *
+ * @module app/app/layouts
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import type { Role } from '@field-form/shared';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -9,7 +19,10 @@ import { ScreenHeader } from '../ui/ScreenHeader';
 import { UnitToggle } from '../ui/UnitToggle';
 import { TOUCH_TARGET, COLOR } from '../ui/theme';
 
-/** Both roles start here: every layout, newest first, with the one Dana has open marked live. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Both roles start here: every layout, newest first, with the one Dana has open marked live.
+ */
 export default function LayoutList() {
   const { role } = useLocalSearchParams<{ role: Role }>();
   const { layouts, rows } = useLayoutIndex(role);

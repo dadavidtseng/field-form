@@ -88,6 +88,7 @@ export default function FieldLayout() {
 
   const [draft, setDraft] = useState<Point[]>([]);
   const [armedKey, setArmedKey] = useState<string | null>(null);
+
   /** Where the armed wall was tapped: a new door/window goes there. */
   const [lastWallTap, setLastWallTap] = useState<Point | null>(null);
   const [placingPost, setPlacingPost] = useState(false);

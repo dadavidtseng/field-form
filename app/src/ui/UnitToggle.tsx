@@ -1,8 +1,21 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * UnitToggle.tsx
+ *
+ * The header button that switches display units.
+ *
+ * @module app/ui/UnitToggle
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useUnits } from '../state/units';
 import { HEADER_CONTROL_HEIGHT, HEADER_CONTROL_RADIUS, COLOR } from './theme';
 
-/** Switches this device between ft-in and metric display. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Switches this device between ft-in and metric display.
+ */
 export function UnitToggle() {
   const system = useUnits((state) => state.system);
   const toggle = useUnits((state) => state.toggle);

@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * ops.test.ts
+ *
+ * @module shared/ops.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import { closure } from './geometry';
 import type { CommentTarget, Layout } from './model';
@@ -7,13 +15,19 @@ import { feet, inches } from './units';
 
 const layout = (): Layout => room12x10()!;
 
-/** Applying an op and then its inverse must restore the document exactly. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Applying an op and then its inverse must restore the document exactly.
+ */
 function expectInverseRestores(doc: Layout, op: Op) {
   const { doc: after, inverse } = applyWithInverse(doc, op);
   expect(after).not.toEqual(doc);
   expect(applyOp(after, inverse)).toEqual(doc);
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('reducer: every op inverts', () => {
   const withDoor = () => run([{ t: 'feature.add', feature: door('d1', 'w1', feet(2), inches(36)) }], layout())!;
 
@@ -51,6 +65,9 @@ describe('reducer: every op inverts', () => {
   ])('%s', (_, make, op) => expectInverseRestores(make(), op));
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('reducer: structural rules', () => {
   it('delete + undo restores the wall at its index with all attached features', () => {
     const doc = run(

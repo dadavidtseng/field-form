@@ -1,10 +1,20 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * SketchBar.tsx
+ *
+ * The controls shown while sketching an outline.
+ *
+ * @module app/field/SketchBar
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { StyleSheet, Text, View } from 'react-native';
 import { BigButton } from '../ui/BigButton';
 import { COLOR } from '../ui/theme';
 
 /**
- * Controls while tapping out corners. Nothing is sent until the sketch is finished, and how it
- * is finished decides what it is: a closed shape (room, deck, patio) or an open line (fence).
+ * ---------------------------------------------------------------------------------------------------
+ * How far the sketch has got, and what finishing it does.
  */
 interface SketchBarProps {
   /** Corners tapped so far. */

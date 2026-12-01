@@ -15,14 +15,18 @@ import { useUnitSystem } from '../state/units';
 import { CLOSURE_COLOR, CLOSURE_TEXT } from '../ui/closure';
 import { COLOR } from '../ui/theme';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The tapped wall or feature: a title and its measurements.
+ */
 export interface Selection {
   title: string;
   slots: Slot[];
 }
 
 /**
- * Marcus's read-only inspector. With something selected it shows every measurement in ft-in and
- * mm with where it came from; otherwise the numbers he quotes from and whether they are complete.
+ * ---------------------------------------------------------------------------------------------------
+ * What the inspector shows, and what it reports back.
  */
 interface InspectPanelProps {
   layout: Layout;
@@ -30,6 +34,7 @@ interface InspectPanelProps {
   activeKey: string | null;
   onPick: (key: string) => void;
   onClear: () => void;
+
   /** Comments for the selection, or for the whole space in the overview (Marcus's only write path). */
   comments: ReactNode;
 }
@@ -127,6 +132,10 @@ export function InspectPanel({ layout, selection, activeKey, onPick, onClear, co
   );
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One labelled number in the overview.
+ */
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>

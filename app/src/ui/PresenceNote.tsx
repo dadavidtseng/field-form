@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * PresenceNote.tsx
+ *
+ * A small note showing who else has the space open.
+ *
+ * @module app/ui/PresenceNote
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { StyleSheet, Text, View } from 'react-native';
 import { COLOR } from './theme';
 
@@ -10,6 +20,7 @@ interface PresenceNoteProps {
 }
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * Who else has this space open, shown over the plan's corner (the header is full on phones).
  * Counts per role, so it reads the same for one Dana and one Marcus or a whole crew.
  */

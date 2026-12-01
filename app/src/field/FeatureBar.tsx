@@ -1,8 +1,22 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * FeatureBar.tsx
+ *
+ * The chips for adding, removing and choosing measurements of features.
+ *
+ * @module app/field/FeatureBar
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import type { WallFeatureKind } from '@field-form/shared';
 import { createContext, useContext } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLOR } from '../ui/theme';
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The features that can be added to an armed wall, in chip order.
+ */
 const WALL_FEATURES: { kind: WallFeatureKind; label: string }[] = [
   { kind: 'door', label: '+ Door' },
   { kind: 'window', label: '+ Window' },
@@ -11,24 +25,29 @@ const WALL_FEATURES: { kind: WallFeatureKind; label: string }[] = [
 ];
 
 /**
- * Marking features. With a wall armed, one tap adds a door/window/opening/step where the wall
- * was tapped. "+ Post" waits for a tap inside the space. With a feature armed, it can be removed.
+ * ---------------------------------------------------------------------------------------------------
+ * What the bar shows, and what it reports back.
  */
 interface FeatureBarProps {
   wallArmed: boolean;
+
   /** Name of the armed feature ("Door 1"), or null when a wall or nothing is armed. */
   featureName: string | null;
+
   /** The armed feature's measurements, so any of them can be (re-)measured directly. */
   fields: { key: string; label: string; active: boolean; measured: boolean }[];
   placingPost: boolean;
+
   /** The armed feature runs past the end of its wall. */
   misfit: boolean;
   onAdd: (kind: WallFeatureKind) => void;
   onPost: () => void;
   onRemove: () => void;
   onPickField: (key: string) => void;
+
   /** Short screens (phone landscape): smaller chips so the controls fit beside the plan. */
   dense?: boolean;
+
   /** "Comments (2)" for the selection, or for the whole space when nothing is selected. */
   commentLabel: string;
   onComments: () => void;
@@ -72,9 +91,16 @@ export function FeatureBar({
   );
 }
 
-/** Lets every chip in the row pick up the dense size without passing it through each call. */
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Lets every chip in the row pick up the dense size without passing it through each call.
+ */
 const DenseContext = createContext(false);
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * The bar itself; reads the dense setting from context.
+ */
 function FeatureBarBody({
   wallArmed,
   featureName,
@@ -141,6 +167,10 @@ function FeatureBarBody({
   );
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One tappable chip: a field to measure, a feature to add, or an action.
+ */
 function Chip({
   label,
   onPress,

@@ -1,3 +1,11 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * measure.test.ts
+ *
+ * @module shared/measure.test
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { describe, expect, it } from 'vitest';
 import type { Layout } from './model';
 import { applyOp } from './ops';
@@ -13,6 +21,9 @@ const measure = (doc: Layout, wallId: string | null, value: number): Layout =>
     dim: { value, source: 'tape' },
   }) as Layout;
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('measuring order', () => {
   it('walks the drawn walls, then the closing wall', () => {
     const slots = measureSlots(room12x10()!);
@@ -41,6 +52,9 @@ describe('measuring order', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('closure check', () => {
   it.each([
     [inches(0.125), 'ok'],
@@ -55,6 +69,9 @@ describe('closure check', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('layout summary', () => {
   it('gives perimeter, area, progress, and keeps provenance on slots', () => {
     const doc = measure(room12x10()!, 'w1', feet(12));
@@ -72,6 +89,9 @@ describe('layout summary', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('simulated tape', () => {
   it('without error, reads exactly the requested value', () => {
     expect(new SimulatedTape().press(feet(12)).value).toBe(feet(12));
@@ -109,6 +129,9 @@ describe('simulated tape', () => {
   });
 });
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ */
 describe('ready to quote', () => {
   // Every wall of the 12' × 10' room measured, the closing wall within `closingOff` of computed.
   const measuredRoom = (closingOff = 0) => {

@@ -83,16 +83,22 @@ const EMPTY_FRAME = { minX: -feet(10), minY: -feet(10), maxX: feet(10), maxY: fe
  */
 interface LayoutCanvasProps {
   layout: Layout | null;
+
   /** Id of the wall or feature to highlight. */
   selectedId?: string | null;
+
   /** Walls/features that just changed remotely; highlighted briefly so the change is noticed. */
   flashIds?: ReadonlySet<string>;
+
   /** Single tap, in world µm (y up), with the current µm per screen pixel for hit radii. */
   onTap?: (world: Point, umPerPx: number) => void;
+
   /** Corners tapped so far in a sketch that is not committed yet (world µm). */
   draft?: Point[];
+
   /** The distance Dana is about to measure, drawn as a dimension line from the yellow corner. */
   guide?: Guide | null;
+
   /** Open-comment badges (world µm) so both roles can see where questions are. */
   pins?: Pin[];
 }

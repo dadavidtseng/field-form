@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * Keypad.tsx
+ *
+ * The keypad for typing a length.
+ *
+ * @module app/field/Keypad
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { formatLength, parseLength, type Um } from '@field-form/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -16,14 +26,14 @@ const KEY_ROWS = [
 ];
 
 /**
- * Full-width keypad for numbers read off a plan or called out by a teammate. Accepts what
- * people actually write (12' 4-3/8", 3/8", 150.5", 3760 mm) and shows how it was read before
- * it is saved, so a mistyped value is caught here rather than in the office.
+ * ---------------------------------------------------------------------------------------------------
+ * What the keypad is for, and what it reports back.
  */
 interface KeypadProps {
   title: string;
   onSubmit: (um: Um) => void;
   onCancel: () => void;
+
   /**
    * Fill the parent (the landscape side column) and share its height between the key rows,
    * instead of a bottom sheet with fixed-height keys that would not fit a short screen.
@@ -82,6 +92,10 @@ export function Keypad({ title, onSubmit, onCancel, fill }: KeypadProps) {
   );
 }
 
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * One key.
+ */
 function Key({
   label,
   onPress,

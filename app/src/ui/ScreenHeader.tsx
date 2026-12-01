@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * ScreenHeader.tsx
+ *
+ * The top bar every screen shares.
+ *
+ * @module app/ui/ScreenHeader
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { HEADER_CONTROL_HEIGHT, TOUCH_TARGET, COLOR } from './theme';

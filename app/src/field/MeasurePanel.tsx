@@ -15,8 +15,8 @@ import { CLOSURE_COLOR, CLOSURE_TEXT } from '../ui/closure';
 import { TOUCH_TARGET, COLOR } from '../ui/theme';
 
 /**
- * A value in this device's units. Detail (caliper) values are fine enough that both systems are
- * shown (1/32" and 0.01 mm), since small differences matter there.
+ * ---------------------------------------------------------------------------------------------------
+ * The armed slot, progress and closure, and what the panel reports back.
  */
 interface MeasurePanelProps {
   slot: Slot | null;
@@ -40,6 +40,7 @@ interface MeasurePanelProps {
 }
 
 /**
+ * ---------------------------------------------------------------------------------------------------
  * The armed slot and the two ways to fill it. The tape button stands in for the button on
  * the physical tape: one press, no screen precision needed, then the next slot arms itself.
  */

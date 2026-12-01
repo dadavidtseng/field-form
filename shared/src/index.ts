@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * index.ts
+ *
+ * The package's public API: everything the server, MCP server and app import.
+ *
+ * @module shared/index
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 export * from './units';
 export * from './model';
 export * from './ops';

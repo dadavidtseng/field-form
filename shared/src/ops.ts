@@ -54,6 +54,7 @@ const baseOps = [
   z.object({ t: z.literal('dimension.set'), target: DimensionTarget, dim: Dimension }),
   z.object({ t: z.literal('comment.add'), comment: Comment }),
   z.object({ t: z.literal('comment.resolve'), id: Id, resolved: z.boolean() }),
+
   /** Only ever sent as the undo of `comment.add`. */
   z.object({ t: z.literal('comment.remove'), id: Id }),
 ] as const;
@@ -93,6 +94,7 @@ export class OpError extends Error {
  */
 export interface Applied {
   doc: LayoutDoc;
+
   /** Applying this op to `doc` restores the previous document. Undo sends it as a new op. */
   inverse: Op;
 }

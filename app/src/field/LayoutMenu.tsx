@@ -1,11 +1,21 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * LayoutMenu.tsx
+ *
+ * The sheet for renaming or deleting a space.
+ *
+ * @module app/field/LayoutMenu
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BigButton } from '../ui/BigButton';
 import { TOUCH_TARGET, COLOR } from '../ui/theme';
 
 /**
- * Rename or delete the current space. Rename is occasional, so a text field is acceptable here;
- * delete always asks first, because a wet screen produces ghost taps.
+ * ---------------------------------------------------------------------------------------------------
+ * The space being edited, and what the menu reports back.
  */
 interface LayoutMenuProps {
   name: string;
