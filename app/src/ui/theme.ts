@@ -18,6 +18,7 @@ export const COLOR = {
   muted: '#4A4A4A',
   line: '#D0D0D0',
   active: '#FFC400',
+
   /** Dimension lines showing what to measure: strong blue reads in sun and is distinct from the yellow selection. */
   guide: '#0047CC',
   ok: '#1B7F3B',
@@ -38,11 +39,13 @@ export const TOUCH_TARGET = 64;
 export const BREAKPOINTS = {
   /** Narrower than this (phones in portrait): header shows icons/symbols instead of words. */
   compactBelow: 500,
+
   /**
    * At least this wide: panels go beside the canvas instead of below it. The office inspector
    * uses it on any wide screen; the field controls also require landscape.
    */
   sideBySideFrom: 700,
+
   /** Shorter than this (phones in landscape): dense controls so they fit beside the canvas. */
   shortBelow: 500,
 } as const;

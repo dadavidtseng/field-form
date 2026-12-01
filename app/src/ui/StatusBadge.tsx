@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * StatusBadge.tsx
+ *
+ * The sync status shown in every screen header.
+ *
+ * @module app/ui/StatusBadge
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { StyleSheet, Text, View } from 'react-native';
 import type { SyncStatus } from '../sync/SyncClient';
 import { HEADER_CONTROL_HEIGHT, HEADER_CONTROL_RADIUS, COLOR } from './theme';
@@ -19,7 +29,10 @@ const STATUS_LABEL: Record<SyncStatus, string> = {
  */
 interface StatusBadgeProps {
   status: SyncStatus;
+
+  /** Edits not yet confirmed by the server. */
   pending: number;
+
   /** Phones: symbol (+ pending count) only, so the screen title keeps its room. */
   compact?: boolean;
 }

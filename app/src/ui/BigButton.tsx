@@ -1,3 +1,13 @@
+/**
+ * ---------------------------------------------------------------------------------------------------
+ * BigButton.tsx
+ *
+ * The app's primary button.
+ *
+ * @module app/ui/BigButton
+ * ---------------------------------------------------------------------------------------------------
+ */
+
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { TOUCH_TARGET, COLOR } from './theme';
 
